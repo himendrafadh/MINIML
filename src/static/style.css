@@ -460,6 +460,36 @@ figcaption strong { color: var(--ink); }
 .model-name { font-weight: 650; }
 .model-desc { color: var(--muted); font-size: 0.85rem; }
 
+/* ---------- Training settings: plain number fields under the mode cards ----------
+ * Same 8px radius and border weight as the cards; the input width fits a 4-digit number so
+ * the help text, not an empty box, takes the row. */
+.fields { display: grid; gap: 1rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 1rem; }
+.field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.field label { font-weight: 600; }
+.field input {
+  font: inherit; color: var(--ink); background: var(--bg); width: 8rem; min-height: 44px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0.4rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.field input:hover:not(:disabled) { border-color: var(--ink); }
+.field input:disabled { cursor: not-allowed; color: var(--muted); background: var(--surface); border-style: dashed; }
+.field input[aria-invalid="true"] { border: 2px solid var(--danger); padding: calc(0.4rem - 1px) calc(0.75rem - 1px); }
+.field-help { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.field-help.is-error { color: var(--danger); font-weight: 600; }
+
+/* ---------- Leakage warnings on the run page ----------
+ * Not an error (the run worked), so not the red alert: a neutral box with a heavier border,
+ * which is the only thing between the scores and the tabs that must be read first. */
+.warn-box {
+  border: 2px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  padding: 1rem 1.25rem; margin: 0 0 1.5rem; max-width: 75ch;
+}
+.warn-box p { margin: 0.4rem 0 0; }
+.warn-box ul { margin: 0.6rem 0 1rem; padding-left: 1.2rem; }
+.warn-box li { overflow-wrap: anywhere; }
+.warn-status { color: var(--muted); font-size: 0.88rem; }
+.warn-status:empty { display: none; }
+
 /* ---------- Runs table selection + comparison ---------- */
 .head-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .compare-hint { color: var(--muted); font-size: 0.88rem; margin: -1rem 0 1rem; }

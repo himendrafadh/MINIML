@@ -24,37 +24,47 @@ Instead of using MLflow or another tracking server, the project includes a **cus
 ## Key Features
 
 - **Universal AutoML.** Accepts any binary-classification CSV and cleans it automatically:
-  - drops ID-like columns (every value unique), constant columns, empty columns and very high-cardinality text columns
-  - neutralises the `" "` *space trap* in every text column (for example, IBM Telco's `TotalCharges`) and casts numeric-looking text to float
-  - imputes missing values (median for numeric, mode for categorical) and one-hot encodes categoricals
+  - splits the data 80/20 **first**, then learns every cleaning decision (columns to drop, column types, fill values, categories, frequencies) on the training rows only and applies it unchanged to the test rows
+  - drops ID-like columns (every or nearly every value unique), constant columns and empty columns
+  - neutralises the `" "` *space trap* in every text column (for example, IBM Telco's `TotalCharges`) and casts numeric-looking text to float, also when it contains placeholders such as `NULL`, `NA` or `?`
+  - treats integer codes stored as text with many distinct values (for example, Hotel Booking's `agent` and `company` IDs) as categories, not quantities
+  - imputes missing values (median for numeric; mode for categorical, or an explicit `missing` category when at least 5% is missing)
+  - encodes categoricals in tiers: **one-hot** up to `--max-categories` distinct values (default 50), **frequency encoding** above that, so columns such as `country` are kept without blowing up the feature count
   - encodes the target to `1/0`, recognising `Yes/No`, `True/False` and `1/0` labels and otherwise treating the minority class as positive
   - drops any feature that almost exactly matches the target (numeric correlation ≥ 0.98, or text categories that determine the target) as a guard against data leakage
+  - **flags, without dropping,** columns that may leak: names ending in an outcome word (`*_status`, `*_score`, `*_date`, `*_reason`, ...) or sharing a word with the target, columns that predict the target almost on their own (single-column ROC-AUC ≥ 0.95), and a single column carrying at least half of the model's SHAP importance. The run page lists them with a button to train again without them
+  - records how every column was handled, and why, in `data/processed/metadata.json` and in each run's `run_metrics.json`
   - auto-detects the separator (`,` `;` tab `|`) and the encoding (UTF-8 or Latin-1)
 - **Six models, one comparison.** Pick one model or train all six on the same split:
 
   | Model | Library | Class imbalance | SHAP explainer | Saved as |
   |---|---|---|---|---|
   | XGBoost | `xgboost` | `scale_pos_weight` | Tree | `xgboost_model.json` |
-  | Random Forest | `scikit-learn` | `class_weight="balanced"` | Tree | `random_forest_model.joblib` |
+  | Random Forest | `scikit-learn` | `class_weight="balanced"` | Tree (fast approximation; exact values take minutes on deep forests) | `random_forest_model.joblib` |
   | Logistic Regression | `scikit-learn` (with `StandardScaler`) | `class_weight="balanced"` | Linear | `logistic_regression_model.joblib` |
   | HistGradientBoosting | `scikit-learn` | `class_weight="balanced"` | Permutation (sampled, up to 300 rows) | `hist_gradient_boosting_model.joblib` |
   | LightGBM | `lightgbm` | `scale_pos_weight` | Tree | `lightgbm_model.txt` |
   | CatBoost | `catboost` | `scale_pos_weight` | Tree | `catboost_model.cbm` |
 
-  - all models share the same `max_depth`, `learning_rate` and `n_estimators` wherever they have an equivalent, so the comparison is fair
   - the comparison page ranks the models by F1, marks the best F1 and best PR-AUC, and links to each run; any runs can also be compared later by ticking them on the **Runs** page
+- **Two training modes.**
+  - **default**: all models share the same `max_depth=5`, `learning_rate=0.05` and `n_estimators=150` wherever they have an equivalent. Fast, and a fair baseline for comparing models
+  - **tuned**: a random search per model (default 20 candidates, `--tune-budget`) scored by PR-AUC with 3-fold cross-validation **on the training rows only**. The default setting is always one of the candidates. Boosting models early-stop on a validation split carved out of each fold's training part. The search space depends on the dataset size: under 10k training rows it stays shallow and strongly regularised, from 50k rows it may grow deep trees; training sets above 50k rows are searched on a stratified 50k sample. A time limit per model (`--tune-time`, default 180 s, checked between folds) keeps runs bounded
+  - in tuned mode the decision threshold comes from the out-of-fold predictions of the chosen candidate, so no second cross-validation is needed and the test set is still unused
+  - the chosen hyperparameters, the mode and the search report (candidates tried, CV PR-AUC of the chosen and the default setting) are stored per run
 - **Zero-Dependency DIY Tracker.** A custom logger built only on `csv`, `json` and `pathlib`:
   - appends every run's model, hyperparameters and metrics to a central `outputs/experiments_log.csv`
   - saves the evaluation plots, SHAP plot, model file and full metrics (`run_metrics.json`) in a timestamped folder: `outputs/run_YYYYMMDD_HHMMSS/`
 - **Dynamic ML Optimization.**
   - calculates `scale_pos_weight = #negatives / #positives` from the training data (or uses balanced class weights for the scikit-learn models)
   - sweeps decision thresholds from **0.1 to 0.9** on `predict_proba()` output and keeps the one with the **highest F1-Score**; the sweep runs on **5-fold cross-validation predictions of the training set**, so the test set is only used for the final scores (`--cv-folds 0` falls back to the test set)
-  - reports F1, Precision, Recall, PR-AUC and Accuracy
+  - reports F1, Precision, Recall, PR-AUC, ROC-AUC, Accuracy and the baseline accuracy (always predicting the larger class)
   - saves a confusion matrix, ROC curve and precision-recall curve, each marking the chosen threshold
 - **Explainable AI (XAI).** Generates a SHAP summary plot for every run, so you can see which features drive the model's predictions.
 - **Web UI without a UI framework.** FastAPI serves a JSON API and a plain HTML/CSS/JavaScript frontend:
   - a column explorer that profiles every column (type, distinct values, missing values, mini distribution) and only lets you pick columns with exactly two classes as the target
   - an **Exclude columns** checklist for leakage the pipeline cannot detect on its own (columns only known after the outcome); excluded columns are recorded with every run (`preprocess.py --exclude=<column>` on the command line)
+  - **Training settings**: mode (default or tuned), settings to try per model, and the one-hot limit. Every setting is passed to the pipeline explicitly and stored with the run, so training from the UI never silently falls back to other preprocessing defaults
   - training runs as a background job with live per-step progress and logs
   - a run page with scores, evaluation plots, SHAP, the F1-by-threshold curve and file downloads
   - light and dark themes, keyboard navigation and a mobile layout
@@ -142,7 +152,7 @@ flowchart LR
 | `GET` | `/api/dataset` | Profile of the current dataset (404 if none) |
 | `POST` | `/api/dataset` | Upload a CSV (multipart `file`) and profile its columns |
 | `GET` | `/api/models` | The models that can be trained (key, label, default) |
-| `POST` | `/api/jobs` | Start the pipeline: `{"target": "<column>", "models": ["xgboost", ...], "exclude": ["<column>", ...]}` (`models` defaults to `["xgboost"]`, several models = comparison; `exclude` lists columns to leave out, default none) |
+| `POST` | `/api/jobs` | Start the pipeline: `{"target": "<column>", "models": ["xgboost", ...], "exclude": ["<column>", ...]}` (`models` defaults to `["xgboost"]`, several models = comparison; `exclude` lists columns to leave out, default none). Optional: `"mode": "default" \| "tuned"`, `"tune_budget": 20` (1 to 200), `"max_categories": 50` (2 to 1000) |
 | `GET` | `/api/jobs/current` | The job that is running right now, or `null` |
 | `GET` | `/api/jobs/{job_id}` | Job status, per-step logs and the resulting run ids |
 | `GET` | `/api/runs` | Every row of `experiments_log.csv`, newest first |
@@ -219,11 +229,12 @@ uvicorn server:app --app-dir src --port 8501
 You can also run each stage directly from the command line:
 
 ```bash
-python src/preprocess.py --target Churn --input data/raw/dataset.csv
+python src/preprocess.py --target Churn --input data/raw/dataset.csv --max-categories 50
 python src/train.py --target Churn --model catboost --max-depth 5 --learning-rate 0.05 --n-estimators 150
+python src/train.py --target Churn --model catboost --mode tuned --tune-budget 20 --tune-time 180
 ```
 
-`--model` accepts `xgboost` (default), `random_forest`, `logistic_regression`, `hist_gradient_boosting`, `lightgbm` and `catboost`.
+`--model` accepts `xgboost` (default), `random_forest`, `logistic_regression`, `hist_gradient_boosting`, `lightgbm` and `catboost`. `--mode` is `default` (the fixed `--max-depth`/`--learning-rate`/`--n-estimators`) or `tuned` (random search with cross-validation on the training rows; the fixed values are its starting candidate).
 
 ### Option C: The analysis notebook
 
@@ -289,6 +300,58 @@ Keep that session open and browse to **http://localhost:8501** on your laptop.
 
 ---
 
+## Default vs Tuned
+
+Same 80/20 split per dataset, same preprocessing (one-hot limit 50), scores on the test split. All tuning (hyperparameters and threshold) uses cross-validation on the training rows only. Times are wall-clock seconds per model on a Ryzen 7 PRO 7840U laptop (CPU only), including tuning, threshold choice, final fit, plots and SHAP. Baseline = accuracy of always predicting the larger class.
+
+**Hotel Booking Demand** (`is_canceled`, 119,390 rows, baseline 0.630; `reservation_status_date` excluded, `reservation_status` dropped by the leakage guard)
+
+| Model | Mode | Accuracy | F1 | PR-AUC | ROC-AUC | Time (s) |
+|---|---|---|---|---|---|---|
+| XGBoost | default | 0.858 | 0.814 | 0.909 | 0.937 | 12 |
+| XGBoost | tuned | 0.894 | 0.861 | 0.945 | 0.963 | 147 |
+| Random Forest | default | 0.835 | 0.783 | 0.876 | 0.909 | 13 |
+| Random Forest | tuned | 0.889 | 0.854 | 0.942 | 0.960 | 117 |
+| Logistic Regression | default | 0.811 | 0.760 | 0.853 | 0.897 | 11 |
+| Logistic Regression | tuned | 0.809 | 0.760 | 0.853 | 0.897 | 12 |
+| HistGradientBoosting | default | 0.855 | 0.811 | 0.908 | 0.937 | 25 |
+| HistGradientBoosting | tuned | 0.887 | 0.853 | 0.939 | 0.959 | 203 |
+| LightGBM | default | 0.863 | 0.814 | 0.908 | 0.937 | 10 |
+| LightGBM | tuned | 0.887 | 0.850 | 0.938 | 0.958 | 123 |
+| CatBoost | default | 0.856 | 0.811 | 0.907 | 0.936 | 18 |
+| CatBoost | tuned | not measured yet | | | | |
+
+For reference, the version before frequency encoding and tuning (`country`, `agent` and `company` dropped, default settings) scored F1 0.748 and PR-AUC 0.861 with XGBoost. Part of the gain comes from `country`, which is partly leakage in this dataset: a guest's country is only confirmed at check-in, so many cancelled bookings keep the default `PRT`. The pipeline cannot detect this on its own (`country` carries about 14% of the SHAP importance, less than `deposit_type`), so decide yourself whether to exclude it.
+
+**Telco Customer Churn** (`Churn Label`, 7,043 rows, baseline 0.735; `Churn Score`, `Churn Reason` and `CLTV` excluded)
+
+| Model | Mode | Accuracy | F1 | PR-AUC | ROC-AUC | Time (s) |
+|---|---|---|---|---|---|---|
+| XGBoost | default | 0.755 | 0.633 | 0.661 | 0.849 | 7 |
+| XGBoost | tuned | 0.772 | 0.632 | 0.665 | 0.856 | 19 |
+| Random Forest | default | 0.779 | 0.626 | 0.651 | 0.848 | 8 |
+| Random Forest | tuned | 0.779 | 0.626 | 0.664 | 0.855 | 37 |
+| Logistic Regression | default | 0.779 | 0.629 | 0.639 | 0.848 | 6 |
+| Logistic Regression | tuned | 0.785 | 0.626 | 0.639 | 0.848 | 6 |
+| HistGradientBoosting | default | 0.772 | 0.622 | 0.652 | 0.847 | 14 |
+| HistGradientBoosting | tuned | 0.768 | 0.635 | 0.667 | 0.855 | 35 |
+| LightGBM | default | 0.760 | 0.633 | 0.658 | 0.849 | 8 |
+| LightGBM | tuned | 0.779 | 0.632 | 0.667 | 0.854 | 15 |
+| CatBoost | default | 0.773 | 0.630 | 0.670 | 0.854 | 10 |
+| CatBoost | tuned | 0.776 | 0.619 | 0.672 | 0.858 | 51 |
+
+On Telco, tuning raises PR-AUC and ROC-AUC slightly for most models but F1 barely moves and drops for CatBoost (0.630 to 0.619). With 7,043 rows the default settings are already close to what the data allows.
+
+**Bank Marketing** and **Breast Cancer Wisconsin** have not been measured with the final code yet. To finish the comparison (about 30 minutes), run the benchmark per dataset with the CLI stages, for example:
+
+```bash
+python src/preprocess.py --target deposit --input data/raw/bank.csv --exclude=duration
+python src/train.py --target deposit --model xgboost --mode default
+python src/train.py --target deposit --model xgboost --mode tuned
+```
+
+---
+
 ## Experiment Log Format
 
 `outputs/experiments_log.csv` gets one new row per run. Example from the IBM Telco churn dataset (target `Churn Label`, leakage columns `Churn Score`, `Churn Reason` and `CLTV` removed before upload):
@@ -299,9 +362,11 @@ Keep that session open and browse to **http://localhost:8501** on your laptop.
 | run_20261110_203052 | Churn Label | Logistic Regression | | | | | 0.61 | 0.631953 | 0.566879 | 0.713904 | 0.640272 |
 | run_20261110_203103 | Churn Label | CatBoost | 5 | 0.05 | 150 | 2.768562 | 0.54 | 0.64918 | 0.548983 | 0.794118 | 0.674606 |
 
+The columns after `PR_AUC` are `Mode` (`default` or `tuned`), `Accuracy`, `ROC_AUC`, `Train_Seconds` (search, threshold and final fit) and `Hyperparameters` (the settings actually used, as JSON; in tuned mode this includes the searched ones such as `min_child_weight` or `subsample`).
+
 - Hyperparameter cells are left empty when the model has no such setting (Logistic Regression uses none of them; the scikit-learn models use balanced class weights instead of `Scale_Pos_Weight`).
-- Logs written before the `Model` column existed are upgraded automatically on the next run: the column is added and the old rows are marked `XGBoost`, the only model at the time.
-- Accuracy, class labels, the hyperparameters actually used and the full F1-by-threshold sweep are stored per run in `run_metrics.json`.
+- Logs written by an older version are upgraded automatically on the next run: missing columns are added, old rows get `Model = XGBoost` (the only model at the time) and `Mode = default`, and the other new cells stay empty.
+- Class labels, the full F1-by-threshold sweep, the tuning report, the leakage warnings and the preprocessing settings of that run (one-hot limit, how each column was encoded, which columns were dropped and why) are stored per run in `run_metrics.json`.
 
 ---
 
@@ -339,7 +404,8 @@ Keep that session open and browse to **http://localhost:8501** on your laptop.
 ## Engineering Notes
 
 - **Why no MLflow?** Building the tracker by hand shows the core ideas behind experiment tracking (run IDs, saved artifacts, a log you only ever add to) without depending on a separate tracking server.
-- **Leakage awareness:** the pipeline drops features that almost exactly match the target, but columns derived from the outcome (for example, a vendor-provided "churn score") should still be removed before upload. If F1 looks too good (above about 0.95), check the top feature in the SHAP tab first.
+- **Leakage awareness:** the pipeline drops features that almost exactly match the target and flags suspicious ones on the run page, but it cannot know when a value was recorded. Columns derived from the outcome (for example, a vendor-provided "churn score") should still be excluded. If F1 looks too good (above about 0.95), check the warnings and the top feature in the SHAP tab first.
+- **No peeking at the test set.** The 20% test split is used once, for the final scores. Column decisions, encodings and fill values are learned on the training rows; hyperparameters and the decision threshold come from cross-validation on the training rows. The only exception is `--cv-folds 0` (or a class with a single training row), which picks the threshold on the test set and says so on the run page.
 - **Why a plain JavaScript frontend?** No framework and no build step: FastAPI serves three static files, so the whole UI is readable in one sitting and the container needs nothing beyond Python.
 - **Job state is in memory.** Restarting the server forgets running jobs, but every finished run is safe on disk in `outputs/`.
 - **One registry for all models.** `src/models.py` describes each model once (builder, saver, SHAP explainer, which shared settings apply). Adding a model means adding one entry there plus its description in the UI.

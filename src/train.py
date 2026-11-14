@@ -1,8 +1,11 @@
 """Stage 2: model training with a custom (file-based) experiment logger.
 
 The model is chosen with --model (see models.py: XGBoost, Random Forest, Logistic Regression,
-HistGradientBoosting, LightGBM, CatBoost). The decision threshold is chosen with 5-fold
-cross-validation on the training set, so the test set is only used for the final scores.
+HistGradientBoosting, LightGBM, CatBoost) and the mode with --mode:
+    * default: fixed hyperparameters (--max-depth, --learning-rate, --n-estimators), a fair baseline
+    * tuned:   random search with cross-validation on the training set (see tuning.py)
+The decision threshold is chosen with 5-fold cross-validation on the training set, so the
+test set is only used for the final scores.
 No external tracking server is used. Every run:
     * creates   outputs/run_YYYYMMDD_HHMMSS/
     * saves     the model file, evaluation plots, shap_summary.png, run_metrics.json inside it
@@ -36,6 +39,7 @@ from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
     confusion_matrix,
+    roc_auc_score,
     f1_score,
     precision_score,
     recall_score,
@@ -43,14 +47,24 @@ from sklearn.metrics import (
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 
 from models import DEFAULT_MODEL, MODELS, ModelSpec, get_model
+from tuning import tune
 
 logger = logging.getLogger("train")
+
+# Leakage warning: one source column carries at least this share of the total mean |SHAP|.
+SHAP_DOMINANT_SHARE = 0.5
 
 LOG_HEADER = [
     "Timestamp", "Target_Column", "Model", "Max_Depth", "Learning_Rate", "N_Estimators",
     "Scale_Pos_Weight", "Best_Threshold", "F1_Score", "Precision", "Recall", "PR_AUC",
+    "Mode", "Accuracy", "ROC_AUC", "Train_Seconds", "Hyperparameters",
 ]
-LEGACY_MODEL_NAME = "XGBoost"  # rows written before the Model column existed were XGBoost runs
+# Values for columns added after a log was first written. Rows from before the Model column
+# were XGBoost runs; rows from before the Mode column used fixed (default) hyperparameters.
+LEGACY_DEFAULTS = {"Model": "XGBoost", "Mode": "default"}
+# The oldest header this code still understands; logs with other headers are left alone.
+LEGACY_REQUIRED = ["Timestamp", "Target_Column", "Max_Depth", "Learning_Rate", "N_Estimators",
+                   "Scale_Pos_Weight", "Best_Threshold", "F1_Score", "Precision", "Recall", "PR_AUC"]
 
 
 def setup_logging(level: str) -> None:
@@ -130,10 +144,14 @@ def evaluate(y_true: pd.Series, proba: np.ndarray, threshold: float) -> dict[str
         "precision": precision_score(y_true, preds, zero_division=0),
         "recall": recall_score(y_true, preds, zero_division=0),
         "pr_auc": average_precision_score(y_true, proba),  # threshold-independent
+        # threshold-independent; undefined when the test split holds a single class
+        "roc_auc": roc_auc_score(y_true, proba) if y_true.nunique() == 2 else None,
         "accuracy": accuracy_score(y_true, preds),
+        # accuracy of always predicting the larger class: the floor any model must beat
+        "baseline_accuracy": float(max(y_true.mean(), 1 - y_true.mean())),
     }
     for k, v in metrics.items():
-        logger.info("  %-10s = %.4f", k, v)
+        logger.info("  %-10s = %s", k, "n/a" if v is None else f"{v:.4f}")
     return metrics
 
 
@@ -153,13 +171,28 @@ def load_class_labels(train_path: Path) -> dict[str, str]:
     return labels
 
 
-def load_excluded_columns(train_path: Path) -> list[str]:
-    """Columns the user left out in preprocess.py (--exclude), recorded for the run report."""
-    meta_path = train_path.parent / "metadata.json"
+def load_metadata(train_path: Path) -> dict:
+    """metadata.json written by preprocess.py next to the split ({} if missing or unreadable)."""
     try:
-        return list(json.loads(meta_path.read_text()).get("excluded_columns", []))
+        return json.loads((train_path.parent / "metadata.json").read_text())
     except (OSError, json.JSONDecodeError):
-        return []
+        return {}
+
+
+def shap_dominance_warning(importance: pd.Series, sources: dict[str, str]) -> dict | None:
+    """Warn when one source column carries most of the model's SHAP importance.
+
+    One-hot and frequency features are summed back into the column they came from.
+    """
+    by_source = importance.groupby(lambda f: sources.get(f, f)).sum()
+    total = float(by_source.sum())
+    if total <= 0:
+        return None
+    column, share = by_source.idxmax(), float(by_source.max()) / total
+    if share < SHAP_DOMINANT_SHARE:
+        return None
+    return {"column": column, "check": "shap", "value": round(share, 4),
+            "detail": f"it carries {share:.0%} of the model's SHAP importance"}
 
 
 def save_confusion_matrix(y_true, proba, threshold: float, labels: dict, out_path: Path) -> None:
@@ -234,7 +267,7 @@ def compute_shap_values(spec: ModelSpec, model, X_train: pd.DataFrame, sample: p
     background = X_train.sample(n=min(100, len(X_train)), random_state=seed)
 
     if spec.shap_kind == "tree":
-        return _positive_class_values(shap.TreeExplainer(model).shap_values(sample))
+        return _positive_class_values(shap.TreeExplainer(model).shap_values(sample, approximate=spec.shap_approximate))
 
     if spec.shap_kind == "linear":
         # The linear model sees standardised features, so explain it in that space.
@@ -257,7 +290,7 @@ def compute_shap_values(spec: ModelSpec, model, X_train: pd.DataFrame, sample: p
 
 def save_shap_summary(
     spec: ModelSpec, model, X_train: pd.DataFrame, X_test: pd.DataFrame,
-    max_rows: int, seed: int, out_path: Path,
+    max_rows: int, seed: int, importance_out: dict, out_path: Path,
 ) -> None:
     rows = min(max_rows, spec.shap_max_rows) if spec.shap_max_rows else max_rows
     sample = X_test.sample(n=rows, random_state=seed) if len(X_test) > rows else X_test
@@ -265,6 +298,7 @@ def save_shap_summary(
     started = time.time()
     shap_values = compute_shap_values(spec, model, X_train, sample, seed)
     logger.info("SHAP values computed in %.1f s", time.time() - started)
+    importance_out["mean_abs"] = pd.Series(np.abs(shap_values).mean(axis=0), index=sample.columns)
     plt.figure()
     shap.summary_plot(shap_values, sample, show=False)  # colours use the original feature values
     plt.tight_layout()
@@ -289,31 +323,35 @@ def create_run_dir(output_root: Path) -> tuple[str, Path]:
 
 
 def migrate_log_header(log_path: Path) -> list[str]:
-    """Make sure the log has the current header; returns the header the file now uses.
+    """Make sure the log has every current column; returns the header the file now uses.
 
-    Logs written before the Model column existed are rewritten once, with those rows
-    marked as XGBoost runs (the only model that existed then). A file whose header is
-    something else entirely is left untouched and appended to using its own header.
+    A log written by an older version is rewritten once with the missing columns added:
+    Model and Mode get the values old rows really had (LEGACY_DEFAULTS), the rest stay
+    blank. Columns the file has that this version does not know are kept at the end.
+    A file whose header is something else entirely is left untouched and appended to
+    using its own header.
     """
     with log_path.open(newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = list(reader.fieldnames or [])
         rows = list(reader)
 
-    legacy = [c for c in LOG_HEADER if c != "Model"]
-    if fieldnames == LOG_HEADER or "Model" in fieldnames or not set(legacy) <= set(fieldnames):
+    missing = [c for c in LOG_HEADER if c not in fieldnames]
+    if not missing or not set(LEGACY_REQUIRED) <= set(fieldnames):
         return fieldnames
 
     for row in rows:
-        row["Model"] = LEGACY_MODEL_NAME
+        for col in missing:
+            row[col] = LEGACY_DEFAULTS.get(col, "")
+    header = LOG_HEADER + [c for c in fieldnames if c not in LOG_HEADER]
     tmp_path = log_path.with_suffix(".csv.tmp")
     with tmp_path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=LOG_HEADER, extrasaction="ignore")
+        writer = csv.DictWriter(f, fieldnames=header, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
     os.replace(tmp_path, log_path)
-    logger.info("Migrated %s to the new header (added Model column to %d old row(s))", log_path, len(rows))
-    return LOG_HEADER
+    logger.info("Migrated %s: added column(s) %s to %d old row(s)", log_path, ", ".join(missing), len(rows))
+    return header
 
 
 def append_to_experiment_log(log_path: Path, row: dict) -> None:
@@ -335,9 +373,16 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--train-path", type=Path, default=Path("data/processed/train.parquet"))
     p.add_argument("--test-path", type=Path, default=Path("data/processed/test.parquet"))
     p.add_argument("--output-dir", type=Path, default=Path("outputs"))
+    p.add_argument("--mode", choices=["default", "tuned"], default="default",
+                   help="default: the fixed hyperparameters below; tuned: random search with CV on the training set")
     p.add_argument("--max-depth", type=int, default=5)
     p.add_argument("--learning-rate", type=float, default=0.05)
     p.add_argument("--n-estimators", type=int, default=150)
+    p.add_argument("--tune-budget", type=int, default=20,
+                   help="Tuned mode: candidates to try per model (the default setting is one of them)")
+    p.add_argument("--tune-time", type=float, default=180,
+                   help="Tuned mode: time limit per model in seconds, checked between CV folds")
+    p.add_argument("--tune-folds", type=int, default=3, help="Tuned mode: CV folds for the search")
     p.add_argument("--threshold-min", type=float, default=0.1)
     p.add_argument("--threshold-max", type=float, default=0.9)
     p.add_argument("--threshold-step", type=float, default=0.01)
@@ -353,7 +398,8 @@ def main() -> None:
     args = parse_args()
     setup_logging(args.log_level)
     spec = get_model(args.model)
-    logger.info("=== Stage 2: Training started (model=%s, target='%s') ===", spec.label, args.target)
+    logger.info("=== Stage 2: Training started (model=%s, mode=%s, target='%s') ===", spec.label, args.mode, args.target)
+    started_all = time.time()
 
     X_train, y_train = load_split(args.train_path, args.target)
     X_test, y_test = load_split(args.test_path, args.target)
@@ -362,17 +408,35 @@ def main() -> None:
 
     spw = compute_scale_pos_weight(y_train)
     hyperparams = {"max_depth": args.max_depth, "learning_rate": args.learning_rate, "n_estimators": args.n_estimators}
-    used = {name: value for name, value in {**hyperparams, "scale_pos_weight": spw}.items() if name in spec.uses}
+    tuning_report, search_oof = None, None
+    if args.mode == "tuned":
+        # Start from the shared settings this model really uses, then search around them.
+        base = {k: v for k, v in hyperparams.items() if k in spec.uses}
+        chosen_hp, tuning_report, search_oof = tune(spec, base, spw, X_train, y_train, budget=args.tune_budget,
+                                                    time_limit=args.tune_time, folds=args.tune_folds,
+                                                    seed=args.random_state)
+        hyperparams = {**hyperparams, **chosen_hp}
+        used = {**chosen_hp, **({"scale_pos_weight": spw} if "scale_pos_weight" in spec.uses else {})}
+    else:
+        used = {name: value for name, value in {**hyperparams, "scale_pos_weight": spw}.items() if name in spec.uses}
     logger.info("Training %s with %s", spec.label, {k: round(v, 4) if isinstance(v, float) else v for k, v in used.items()} or "default settings")
 
-    # 1) Decision threshold from cross-validation on the training set only.
-    chosen = cv_threshold(spec, hyperparams, spw, X_train, y_train, args)
+    # 1) Decision threshold from cross-validation on the training set only. A tuned run reuses
+    #    the out-of-fold predictions of the chosen candidate from the search.
+    if args.mode == "tuned" and search_oof is not None and args.cv_folds > 0:
+        y_oof, p_oof = search_oof
+        best_t, curve = optimize_threshold(y_oof, p_oof, args.threshold_min, args.threshold_max, args.threshold_step)
+        chosen = (best_t, curve, f"{tuning_report['folds']}-fold cross-validation on the training set "
+                                 "(out-of-fold predictions of the hyperparameter search)")
+    else:
+        chosen = cv_threshold(spec, hyperparams, spw, X_train, y_train, args)
 
     # 2) Final model on the whole training set, evaluated once on the test set.
     model = spec.build(hyperparams, spw, args.random_state)
     started = time.time()
     model.fit(X_train, y_train)
-    logger.info("Training took %.1f s", time.time() - started)
+    fit_seconds = time.time() - started
+    logger.info("Training took %.1f s", fit_seconds)
     proba = model.predict_proba(X_test)[:, 1]
 
     if chosen is None:  # CV disabled (--cv-folds 0) or a class with fewer than 2 training rows
@@ -383,6 +447,7 @@ def main() -> None:
         best_t, curve, threshold_source = chosen
     logger.info("Final metrics on the test set at threshold %.2f:", best_t)
     metrics = evaluate(y_test, proba, best_t)
+    train_seconds = round(time.time() - started_all, 1)  # tuning + threshold CV + final fit
 
     # ---- DIY logging: per-run folder + global CSV ----
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -394,21 +459,35 @@ def main() -> None:
 
     # Evaluation + explainability plots (each one is optional / non-fatal).
     labels = load_class_labels(args.train_path)
+    meta = load_metadata(args.train_path)
+    shap_importance: dict = {}
     plots = {
         "confusion_matrix.png": (save_confusion_matrix, y_test, proba, best_t, labels),
         "pr_curve.png": (save_pr_curve, y_test, proba, best_t, metrics, spec.label),
         "roc_curve.png": (save_roc_curve, y_test, proba, best_t, spec.label),
-        "shap_summary.png": (save_shap_summary, spec, model, X_train, X_test, args.shap_samples, args.random_state),
+        "shap_summary.png": (save_shap_summary, spec, model, X_train, X_test, args.shap_samples,
+                             args.random_state, shap_importance),
     }
     saved_plots = []
     for name, (fn, *fn_args) in plots.items():
         if safe_plot(name, fn, *fn_args, run_dir / name):
             saved_plots.append(name)
 
+    warnings = list(meta.get("leakage_warnings", []))
+    if "mean_abs" in shap_importance:
+        dominant = shap_dominance_warning(shap_importance["mean_abs"], meta.get("feature_sources", {}))
+        if dominant:
+            warnings.append(dominant)
+            logger.warning("Possible leakage in '%s': %s", dominant["column"], dominant["detail"])
+
     (run_dir / "run_metrics.json").write_text(json.dumps({
         "run_id": run_id, "target": args.target, "model": spec.key, "model_label": spec.label,
-        "model_file": spec.filename, "hyperparameters": used, **labels,
-        "excluded_columns": load_excluded_columns(args.train_path), "best_threshold": best_t,
+        "model_file": spec.filename, "mode": args.mode, "hyperparameters": used, "tuning": tuning_report,
+        "train_seconds": train_seconds, "fit_seconds": round(fit_seconds, 1), **labels,
+        "excluded_columns": meta.get("excluded_columns", []), "best_threshold": best_t,
+        "leakage_warnings": warnings,
+        # how the data was prepared for this run, so a later preprocess cannot rewrite history
+        "preprocessing": {k: meta.get(k) for k in ("settings", "dropped_columns", "columns", "fitted_on")},
         "threshold_source": threshold_source,
         "metrics": metrics, "plots": saved_plots, "n_train": len(X_train), "n_test": len(X_test),
         "n_features": X_train.shape[1], "threshold_curve": curve.to_dict(orient="records"),
@@ -427,6 +506,11 @@ def main() -> None:
         "Precision": round(metrics["precision"], 6),
         "Recall": round(metrics["recall"], 6),
         "PR_AUC": round(metrics["pr_auc"], 6),
+        "Mode": args.mode,
+        "Accuracy": round(metrics["accuracy"], 6),
+        "ROC_AUC": None if metrics["roc_auc"] is None else round(metrics["roc_auc"], 6),
+        "Train_Seconds": train_seconds,
+        "Hyperparameters": json.dumps({k: round(v, 6) if isinstance(v, float) else v for k, v in used.items()}),
     })
     logger.info("=== Stage 2: Training finished ===")
 

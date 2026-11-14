@@ -78,7 +78,12 @@ LEGACY_MODEL_LABEL = "XGBoost"  # log rows from before the Model column were XGB
 NUMERIC_LOG_FIELDS = {
     "Max_Depth": int, "N_Estimators": int, "Learning_Rate": float, "Scale_Pos_Weight": float,
     "Best_Threshold": float, "F1_Score": float, "Precision": float, "Recall": float, "PR_AUC": float,
+    "Accuracy": float, "ROC_AUC": float, "Train_Seconds": float,
 }
+# Training settings a job may choose (validated in start_job, passed to the CLI stages).
+MODES = ("default", "tuned")
+DEFAULT_MAX_CATEGORIES = 50
+DEFAULT_TUNE_BUDGET = 20
 
 app = FastAPI(title="Mini-AutoML", docs_url="/api/docs", redoc_url=None)
 
@@ -184,12 +189,16 @@ def build_steps(models: list[str]) -> list[dict]:
     return steps
 
 
-def step_command(step: dict, target: str, exclude: list[str]) -> list[str]:
+def step_command(step: dict, target: str, job: dict) -> list[str]:
+    """CLI call for one step. Every setting is passed explicitly, so a job never falls back
+    to a different default than the one it shows; the run records them in run_metrics.json."""
     if step["model"] is None:
         # "--exclude=NAME" (one token) so column names starting with '-' are not read as options
         return [sys.executable, str(SRC_DIR / "preprocess.py"), "--target", target,
-                *[f"--exclude={name}" for name in exclude]]
-    return [sys.executable, str(SRC_DIR / "train.py"), "--target", target, "--model", step["model"]]
+                "--max-categories", str(job["max_categories"]),
+                *[f"--exclude={name}" for name in job["exclude"]]]
+    return [sys.executable, str(SRC_DIR / "train.py"), "--target", target, "--model", step["model"],
+            "--mode", job["mode"], "--tune-budget", str(job["tune_budget"])]
 
 
 def run_job(job_id: str, target: str) -> None:
@@ -205,7 +214,7 @@ def run_job(job_id: str, target: str) -> None:
                 step["status"], step["started_at"] = "running", now_iso()
             try:
                 result = subprocess.run(
-                    step_command(step, target, job["exclude"]),
+                    step_command(step, target, job),
                     cwd=ROOT, capture_output=True, text=True, timeout=STEP_TIMEOUT_S,
                 )
                 output = (result.stdout + result.stderr).strip()
@@ -272,14 +281,15 @@ def read_log() -> list[dict]:
     runs = []
     for row in rows:
         run = {"run_id": row.get("Timestamp", ""), "target": row.get("Target_Column", ""),
-               "model_label": row.get("Model") or LEGACY_MODEL_LABEL}
+               "model_label": row.get("Model") or LEGACY_MODEL_LABEL, "mode": row.get("Mode") or "default"}
         for field, cast in NUMERIC_LOG_FIELDS.items():
             try:
                 run[field.lower()] = cast(float(row[field]))
             except (KeyError, TypeError, ValueError):
                 run[field.lower()] = None
         metrics = read_run_metrics(run["run_id"])
-        run["accuracy"] = metrics.get("metrics", {}).get("accuracy")
+        if run["accuracy"] is None:  # rows logged before the Accuracy column
+            run["accuracy"] = metrics.get("metrics", {}).get("accuracy")
         run["positive_class"] = metrics.get("positive_class")
         runs.append(run)
     return runs
@@ -301,6 +311,9 @@ class JobRequest(BaseModel):
     target: str
     models: list[str] = [DEFAULT_MODEL]
     exclude: list[str] = []  # columns to leave out, e.g. ones only known after the outcome
+    mode: str = "default"    # "default" (fixed hyperparameters) or "tuned" (CV search on the training set)
+    max_categories: int = DEFAULT_MAX_CATEGORIES  # one-hot up to this many values, frequency encoding above
+    tune_budget: int = DEFAULT_TUNE_BUDGET        # tuned mode: candidates per model
 
 
 @app.get("/api/health")
@@ -367,6 +380,12 @@ def start_job(req: JobRequest) -> dict:
         raise HTTPException(400, f"columns to exclude are not in the dataset: {', '.join(unknown_cols)}")
     if len(columns) - len(exclude) < 2:
         raise HTTPException(400, "keep at least one feature column besides the target")
+    if req.mode not in MODES:
+        raise HTTPException(400, f"mode must be one of: {', '.join(MODES)}")
+    if not 2 <= req.max_categories <= 1000:
+        raise HTTPException(400, "max categories must be between 2 and 1000")
+    if not 1 <= req.tune_budget <= 200:
+        raise HTTPException(400, "tuning budget must be between 1 and 200 candidates")
 
     with JOBS_LOCK:
         if CURRENT_JOB_ID is not None:
@@ -374,6 +393,7 @@ def start_job(req: JobRequest) -> dict:
         job_id = uuid.uuid4().hex[:12]
         job = {
             "id": job_id, "target": req.target, "dataset": info["filename"], "models": models, "exclude": exclude,
+            "mode": req.mode, "max_categories": req.max_categories, "tune_budget": req.tune_budget,
             "status": "running", "error": None, "run_id": None, "run_ids": [],
             "started_at": now_iso(), "finished_at": None,
             "steps": build_steps(models),
@@ -421,6 +441,11 @@ def get_run(run_id: str) -> dict:
         "model": metrics.get("model", "xgboost"),
         "model_file": metrics.get("model_file", MODELS[DEFAULT_MODEL].filename),
         "hyperparameters": metrics.get("hyperparameters"),
+        "tuning": metrics.get("tuning"),                      # None for default-mode and older runs
+        "leakage_warnings": metrics.get("leakage_warnings", []),
+        "preprocessing": metrics.get("preprocessing"),        # None for runs made before it was recorded
+        "roc_auc": metrics.get("metrics", {}).get("roc_auc"),
+        "baseline_accuracy": metrics.get("metrics", {}).get("baseline_accuracy"),
         "excluded_columns": metrics.get("excluded_columns", []),
         "threshold_source": metrics.get("threshold_source"),  # None for runs made before CV thresholds
         "negative_class": metrics.get("negative_class"),

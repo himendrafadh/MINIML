@@ -212,6 +212,48 @@ const I18N = {
     "files.balanced": "balanced",
     "shap.note.hist_gradient_boosting": "For HistGradientBoosting, SHAP values are estimated by sampling (up to 300 rows), so they are approximate.",
     "shap.note.logistic_regression": "For logistic regression, SHAP values are computed on standardised features; the colours still show the original values.",
+    "shap.note.random_forest": "For Random Forest, SHAP uses a fast approximation because exact values take minutes on deep forests. The ranking of features is reliable; single values are approximate.",
+
+    "ds.settingsHeading": "Training settings",
+    "ds.settingsLede": "Default trains every model with the same fixed settings, a fair baseline to compare models. Tuned searches settings for this dataset with cross-validation on the training rows only; the hold-out rows are kept for the final scores.",
+    "ds.modeLegend": "Training mode",
+    "mode.default": "Default settings",
+    "mode.default.desc": "Depth 5, 150 trees, learning rate 0.05 for every model. Fast.",
+    "mode.tuned": "Tuned for this dataset",
+    "mode.tuned.desc": "Tries several settings per model and keeps the one with the best cross-validated PR-AUC. Up to about 3 minutes per model.",
+    "ds.budgetLabel": "Settings to try per model",
+    "ds.budgetHelp": "1 to 200. The default setting is always one of them. Used in tuned mode only.",
+    "ds.maxCatLabel": "One-hot limit (categories)",
+    "ds.maxCatHelp": "A text column with up to this many values gets one column per value. A column with more gets one column holding each value's frequency. 2 to 1000.",
+    "ds.fieldInvalid": "Enter a whole number from {min} to {max}.",
+    "ds.modeLabel": "Mode",
+    "ds.modeSummary.default": "default settings",
+    "ds.modeSummary.tuned": "tuned, {n} settings per model",
+    "mode.short.default": "default settings",
+    "mode.short.tuned": "tuned",
+    "job.settings": "{mode}, one-hot limit {n}",
+    "run.modeMeta.default": "default settings",
+    "run.modeMeta.tuned": "settings tuned on the training rows",
+    "th.p2tuned": "The threshold was chosen from the out-of-fold predictions of the settings search (cross-validation on the training rows), as the one with the highest F1 between 0.10 and 0.90. The chart shows those scores. The test set was not used to pick the settings or the threshold.",
+    "eval.p4": "ROC-AUC is <strong>{roc}</strong>. Always predicting the larger class would reach an accuracy of {base}; this model reaches {acc}.",
+    "warn.heading": "Check these columns before trusting the scores",
+    "warn.lede": "The pipeline kept them, but they may leak the answer: they might be recorded after the outcome, or predict it almost on their own. If a column is not known at the moment you would make a prediction, train again without it.",
+    "warn.check.name": "the name looks like an outcome field",
+    "warn.check.single_feature": "predicts the target almost on its own (ROC-AUC {v})",
+    "warn.check.shap": "carries {v} of the model's SHAP importance",
+    "warn.exclude": "Train again without these columns",
+    "warn.loading": "Loading the current dataset…",
+    "warn.otherDataset": "The dataset loaded now does not contain {cols}. Upload the file this run used, then exclude the columns under New run.",
+    "warn.loadError": "Could not load the current dataset: {msg}",
+    "files.mode": "Mode",
+    "files.tried": "Settings tried",
+    "files.triedVal": "{n} of {budget}",
+    "files.triedCut": "{n} of {budget}, stopped at the {s} s limit",
+    "files.cvScore": "CV PR-AUC, chosen vs default setting",
+    "files.maxCats": "One-hot limit",
+    "files.freq": "Frequency-encoded columns",
+    "files.dropped": "Dropped automatically",
+    "files.trainTime": "Training time (search, threshold, final fit)",
   },
   id: {
     "doc.title": "Mini-AutoML",
@@ -412,6 +454,48 @@ const I18N = {
     "files.balanced": "balanced",
     "shap.note.hist_gradient_boosting": "Untuk HistGradientBoosting, nilai SHAP diestimasi dengan sampling (maksimal 300 baris), jadi hasilnya perkiraan.",
     "shap.note.logistic_regression": "Untuk logistic regression, nilai SHAP dihitung pada fitur yang sudah distandarkan; warnanya tetap menunjukkan nilai asli.",
+    "shap.note.random_forest": "Untuk Random Forest, SHAP memakai pendekatan cepat karena nilai eksaknya butuh beberapa menit pada forest yang dalam. Urutan fiturnya bisa dipegang; nilai per titik hanya perkiraan.",
+
+    "ds.settingsHeading": "Pengaturan training",
+    "ds.settingsLede": "Default melatih semua model dengan pengaturan tetap yang sama, sehingga adil untuk membandingkan model. Tuned mencari pengaturan untuk dataset ini dengan cross-validation di baris training saja; baris hold-out disimpan untuk skor akhir.",
+    "ds.modeLegend": "Mode training",
+    "mode.default": "Pengaturan default",
+    "mode.default.desc": "Depth 5, 150 pohon, learning rate 0,05 untuk semua model. Cepat.",
+    "mode.tuned": "Disetel untuk dataset ini",
+    "mode.tuned.desc": "Mencoba beberapa pengaturan per model dan menyimpan yang PR-AUC cross-validation-nya terbaik. Sampai sekitar 3 menit per model.",
+    "ds.budgetLabel": "Jumlah pengaturan per model",
+    "ds.budgetHelp": "1 sampai 200. Pengaturan default selalu ikut dicoba. Hanya dipakai di mode tuned.",
+    "ds.maxCatLabel": "Batas one-hot (kategori)",
+    "ds.maxCatHelp": "Kolom teks dengan nilai unik sebanyak ini atau kurang dipecah menjadi satu kolom per nilai. Kolom dengan nilai lebih banyak diganti satu kolom berisi frekuensi tiap nilai. 2 sampai 1000.",
+    "ds.fieldInvalid": "Isi bilangan bulat dari {min} sampai {max}.",
+    "ds.modeLabel": "Mode",
+    "ds.modeSummary.default": "pengaturan default",
+    "ds.modeSummary.tuned": "tuned, {n} pengaturan per model",
+    "mode.short.default": "pengaturan default",
+    "mode.short.tuned": "tuned",
+    "job.settings": "{mode}, batas one-hot {n}",
+    "run.modeMeta.default": "pengaturan default",
+    "run.modeMeta.tuned": "pengaturan disetel di baris training",
+    "th.p2tuned": "Threshold dipilih dari prediksi out-of-fold hasil pencarian pengaturan (cross-validation di baris training), yaitu yang F1-nya tertinggi antara 0,10 dan 0,90. Grafik menunjukkan skor tersebut. Test set tidak dipakai untuk memilih pengaturan maupun threshold.",
+    "eval.p4": "ROC-AUC sebesar <strong>{roc}</strong>. Jika selalu menebak kelas yang lebih besar, akurasinya {base}; model ini mencapai {acc}.",
+    "warn.heading": "Periksa kolom ini sebelum memercayai skornya",
+    "warn.lede": "Pipeline tetap memakainya, tetapi kolom ini mungkin membocorkan jawaban: bisa jadi dicatat setelah hasilnya terjadi, atau hampir sendirian sudah menebak target. Jika nilainya belum diketahui saat prediksi dibuat, latih ulang tanpa kolom itu.",
+    "warn.check.name": "namanya mirip kolom hasil",
+    "warn.check.single_feature": "hampir sendirian sudah menebak target (ROC-AUC {v})",
+    "warn.check.shap": "memegang {v} dari total pengaruh SHAP model",
+    "warn.exclude": "Latih ulang tanpa kolom ini",
+    "warn.loading": "Memuat dataset saat ini…",
+    "warn.otherDataset": "Dataset yang sedang dimuat tidak berisi {cols}. Upload file yang dipakai run ini, lalu kecualikan kolomnya di New run.",
+    "warn.loadError": "Dataset saat ini tidak bisa dimuat: {msg}",
+    "files.mode": "Mode",
+    "files.tried": "Pengaturan yang dicoba",
+    "files.triedVal": "{n} dari {budget}",
+    "files.triedCut": "{n} dari {budget}, berhenti di batas {s} dtk",
+    "files.cvScore": "CV PR-AUC, terpilih vs pengaturan default",
+    "files.maxCats": "Batas one-hot",
+    "files.freq": "Kolom dengan frequency encoding",
+    "files.dropped": "Dibuang otomatis",
+    "files.trainTime": "Waktu training (pencarian, threshold, fit akhir)",
   },
 };
 
@@ -447,6 +531,10 @@ let modelsCache = null;    // [{key, label, default}] from /api/models
 let selectedModel = null;  // a model key, or "compare" for all models
 let excludedColumns = new Set();  // columns left out of training, per dataset
 let excludedFor = null;           // which dataset the set above belongs to
+let pendingTarget = null;         // target to preselect when a run page sends the user back to New run
+// Training settings sent with every job; the run records what was used in run_metrics.json.
+const SETTING_LIMITS = { tuneBudget: [1, 200], maxCategories: [2, 1000] };
+const trainSettings = { mode: "default", tuneBudget: 20, maxCategories: 50 };
 
 async function loadModels() {
   if (!modelsCache) modelsCache = await api("/api/models");
@@ -514,7 +602,11 @@ function runDate(runId) {
 
 function elapsed(fromIso, toIso) {
   if (!fromIso) return "";
-  const seconds = Math.max(0, Math.round(((toIso ? new Date(toIso) : new Date()) - new Date(fromIso)) / 1000));
+  return elapsedSeconds(((toIso ? new Date(toIso) : new Date()) - new Date(fromIso)) / 1000);
+}
+
+function elapsedSeconds(total) {
+  const seconds = Math.max(0, Math.round(total));
   return seconds < 60 ? t("time.s", { s: seconds }) : t("time.ms", { m: Math.floor(seconds / 60), s: seconds % 60 });
 }
 
@@ -614,8 +706,10 @@ async function renderNew() {
     renderError(t("new.loadError"), err, renderNew);
     return;
   }
+  const target = pendingTarget;
+  pendingTarget = null;
   if (current.job) renderJob(current.job, dataset);
-  else if (dataset) renderDataset(dataset);
+  else if (dataset) renderDataset(dataset, { target });
   else renderUpload();
 }
 
@@ -748,6 +842,23 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
       <span class="model-name">${esc(label)}</span>
       <span class="model-desc">${esc(desc)}</span>
     </label>`;
+  // Mode cards reuse the model-card look: the same kind of one-of-n choice.
+  const modeOption = (key) => `
+    <label class="model-option${key === trainSettings.mode ? " is-selected" : ""}" for="mode-${key}">
+      <input type="radio" name="mode" id="mode-${key}" value="${key}" ${key === trainSettings.mode ? "checked" : ""}>
+      <span class="model-name">${esc(t(`mode.${key}`))}</span>
+      <span class="model-desc">${esc(t(`mode.${key}.desc`))}</span>
+    </label>`;
+  const numberField = (id, key, label, help) => {
+    const [min, max] = SETTING_LIMITS[key];
+    return `
+    <div class="field">
+      <label for="${id}">${esc(t(label))}</label>
+      <input id="${id}" data-setting="${key}" type="number" inputmode="numeric" min="${min}" max="${max}" step="1"
+             value="${trainSettings[key]}" aria-describedby="${id}-help">
+      <p class="field-help" id="${id}-help" data-help="${esc(t(help))}">${esc(t(help))}</p>
+    </div>`;
+  };
 
   render(`
     ${notice || ""}
@@ -803,6 +914,19 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
       </fieldset>
     </section>
 
+    <section class="section" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">${esc(t("ds.settingsHeading"))}</h2>
+      <p>${esc(t("ds.settingsLede"))}</p>
+      <fieldset style="border:0;padding:0;margin:1rem 0 0">
+        <legend class="visually-hidden">${esc(t("ds.modeLegend"))}</legend>
+        <div class="model-grid mode-grid">${modeOption("default")}${modeOption("tuned")}</div>
+      </fieldset>
+      <div class="fields">
+        ${numberField("tune-budget", "tuneBudget", "ds.budgetLabel", "ds.budgetHelp")}
+        ${numberField("max-categories", "maxCategories", "ds.maxCatLabel", "ds.maxCatHelp")}
+      </div>
+    </section>
+
     <div class="actionbar">
       <p id="target-summary" aria-live="polite"></p>
       <button class="btn btn-primary" type="button" id="train-btn" disabled></button>
@@ -815,6 +939,30 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
   const chosenModels = () => (selectedModel === "compare" ? models.map((m) => m.key) : [selectedModel]);
   const excludeGrid = view.querySelector(".exclude-grid");
   const excludeCount = view.querySelector(".exclude-count");
+  const modeGrid = view.querySelector(".mode-grid");
+  const fields = view.querySelector(".fields");
+  const budgetInput = view.querySelector("#tune-budget");
+
+  /** Validate one number field; a valid value is stored in trainSettings. */
+  function readSetting(input) {
+    const [min, max] = SETTING_LIMITS[input.dataset.setting];
+    const value = Number(input.value);
+    const ok = input.disabled || (input.value.trim() !== "" && Number.isInteger(value) && value >= min && value <= max);
+    input.setAttribute("aria-invalid", String(!ok));
+    const help = view.querySelector(`#${input.id}-help`);
+    help.textContent = ok ? help.dataset.help : t("ds.fieldInvalid", { min, max });
+    help.classList.toggle("is-error", !ok);
+    if (ok && !input.disabled) trainSettings[input.dataset.setting] = value;
+    return ok;
+  }
+  const settingsValid = () => [...fields.querySelectorAll("[data-setting]")].map(readSetting).every(Boolean);
+
+  function syncMode() {
+    budgetInput.disabled = trainSettings.mode !== "tuned";
+    modeGrid.querySelectorAll(".model-option").forEach((option) => {
+      option.classList.toggle("is-selected", option.querySelector("input").checked);
+    });
+  }
 
   /** The target can never be excluded: disable its checkbox and drop it from the set. */
   function syncExclude(target) {
@@ -854,7 +1002,8 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
     trainBtn.textContent = compare
       ? t("ds.trainAll", { n: models.length })
       : t("ds.trainOne", { model: modelLabel(selectedModel) });
-    trainBtn.disabled = !checked;
+    const valid = settingsValid();
+    trainBtn.disabled = !checked || !valid;
     if (!checked) {
       summary.textContent = t("ds.selectHint");
       return;
@@ -866,8 +1015,18 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
     const excludedText = excludedColumns.size
       ? ` · ${esc(t("ds.excludedLabel"))}: <strong>${esc([...excludedColumns].join(", "))}</strong>`
       : "";
-    summary.innerHTML = `${esc(t("ds.target"))}: <strong>${esc(col.name)}</strong> (${split}) · ${esc(t("ds.modelLabel"))}: <strong>${esc(modelText)}</strong>${excludedText}`;
+    const modeText = t(`ds.modeSummary.${trainSettings.mode}`, { n: trainSettings.tuneBudget });
+    summary.innerHTML = `${esc(t("ds.target"))}: <strong>${esc(col.name)}</strong> (${split}) · ${esc(t("ds.modelLabel"))}: <strong>${esc(modelText)}</strong> · ${esc(t("ds.modeLabel"))}: <strong>${esc(modeText)}</strong>${excludedText}`;
   }
+
+  modeGrid.addEventListener("change", (e) => {
+    trainSettings.mode = e.target.value;
+    syncMode();
+    updateSelection();
+  });
+  fields.addEventListener("input", (e) => {
+    if (e.target.dataset.setting) updateSelection();
+  });
 
   modelGrid.addEventListener("change", (e) => {
     selectedModel = e.target.value;
@@ -884,14 +1043,17 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
   grid.addEventListener("change", updateSelection);
   trainBtn.addEventListener("click", async () => {
     const checked = grid.querySelector('input[name="target"]:checked');
-    if (!checked) return;
+    if (!checked || !settingsValid()) return;
     trainBtn.disabled = true;
     summary.textContent = t("ds.starting");
     try {
       const job = await api("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target: checked.value, models: chosenModels(), exclude: [...excludedColumns] }),
+        body: JSON.stringify({
+          target: checked.value, models: chosenModels(), exclude: [...excludedColumns],
+          mode: trainSettings.mode, max_categories: trainSettings.maxCategories, tune_budget: trainSettings.tuneBudget,
+        }),
       });
       renderJob(job, dataset);
     } catch (err) {
@@ -901,6 +1063,7 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
   });
 
   applyFilter(onlyBinary);
+  syncMode();
   updateSelection();
 }
 
@@ -998,6 +1161,7 @@ function renderJob(job, dataset) {
         <h1>${esc(t(title, { target: job.target }))}</h1>
         <p class="meta"><span>${esc(t("job.started", { time: new Date(job.started_at).toLocaleTimeString(locale()) }))}</span>
           <span data-elapsed>${esc(t(timeKey, { t: elapsed(job.started_at, job.finished_at) }))}</span>
+          ${job.mode ? `<span>${esc(t("job.settings", { mode: t(`ds.modeSummary.${job.mode}`, { n: job.tune_budget }), n: job.max_categories }))}</span>` : ""}
           ${job.exclude && job.exclude.length ? `<span>${esc(t("job.excluded", { cols: job.exclude.join(", ") }))}</span>` : ""}</p>
       </div>
     </div>
@@ -1117,7 +1281,7 @@ async function renderRuns() {
               aria-label="${esc(t("runs.selectRun", { id: r.run_id }))}" ${selected.has(r.run_id) ? "checked" : ""}></td>
         <td><a class="run-link" href="#/runs/${esc(r.run_id)}">${esc(r.run_id)}</a><span class="sub">${esc(runDate(r.run_id))}</span></td>
         <td>${esc(r.target)}${r.positive_class ? `<span class="sub">${esc(t("runs.positive", { v: r.positive_class }))}</span>` : ""}</td>
-        <td>${esc(r.model_label)}</td>
+        <td>${esc(r.model_label)}<span class="sub">${esc(t(`mode.short.${r.mode === "tuned" ? "tuned" : "default"}`))}</span></td>
         ${RUN_COLUMNS.slice(3).map((c) => `<td class="num">${num(r[c.key], c.key === "best_threshold" ? 2 : 3)}</td>`).join("")}
       </tr>`).join("");
   }
@@ -1228,7 +1392,7 @@ async function renderCompare(ids) {
       <th scope="row">
         <a href="#/runs/${esc(r.run_id)}">${esc(r.model_label)}</a>
         ${r.run_id === bestF1 ? tag(t("cmp.bestF1")) : ""}${r.run_id === bestPr ? tag(t("cmp.bestPr")) : ""}
-        <span class="sub">${esc(r.run_id)}${mixed ? ` · ${esc(r.target)}` : ""}</span>
+        <span class="sub">${esc(r.run_id)} · ${esc(t(`mode.short.${r.mode === "tuned" ? "tuned" : "default"}`))}${mixed ? ` · ${esc(r.target)}` : ""}</span>
       </th>
       <td class="num">${num(r.f1_score)}</td>
       <td class="num">${num(r.pr_auc)}</td>
@@ -1332,6 +1496,8 @@ function tabPanel(id, run) {
         <p>${t("eval.p1", { t: num(run.best_threshold, 2), p: pctOf(run.precision), pos: posShort })}</p>
         <p>${t("eval.p2", { pos: posShort, r: pctOf(run.recall) })}</p>
         <p>${t("eval.p3", { v: num(run.pr_auc) })}</p>
+        ${run.roc_auc != null && run.baseline_accuracy != null
+          ? `<p>${t("eval.p4", { roc: num(run.roc_auc), base: num(run.baseline_accuracy), acc: num(run.accuracy) })}</p>` : ""}
       </div>
     </div>`;
   }
@@ -1353,7 +1519,9 @@ function tabPanel(id, run) {
       <div class="prose">
         <h2 class="h3">${esc(t("th.heading", { t: num(run.best_threshold, 2) }))}</h2>
         <p>${t("th.p1", { pos: posShort })}</p>
-        ${run.threshold_source && run.threshold_source.includes("cross-validation on the training set")
+        ${run.threshold_source && run.threshold_source.includes("hyperparameter search")
+          ? `<p>${esc(t("th.p2tuned"))}</p>`
+          : run.threshold_source && run.threshold_source.includes("cross-validation on the training set")
           ? `<p>${esc(t("th.p2cv"))}</p>`
           : `<p>${esc(t("th.p2"))}</p><p class="note">${esc(t("th.p2old"))}</p>`}
       </div>
@@ -1373,6 +1541,23 @@ function tabPanel(id, run) {
        ["n_estimators", run.n_estimators], ["scale_pos_weight", num(run.scale_pos_weight)]];
   if (hp && !("scale_pos_weight" in hp)) params.push([t("files.classWeight"), t("files.balanced")]);
   params.push([t("files.excluded"), (run.excluded_columns || []).join(", ") || t("files.none")]);
+  params.unshift([t("files.mode"), t(`mode.short.${run.mode === "tuned" ? "tuned" : "default"}`)]);
+  const tuning = run.tuning;
+  if (tuning && tuning.evaluated) {
+    const vars = { n: tuning.evaluated, budget: tuning.budget, s: Math.round(tuning.time_limit_s) };
+    params.push([t("files.tried"), t(tuning.time_limit_hit ? "files.triedCut" : "files.triedVal", vars)]);
+    params.push([t("files.cvScore"), `${num(tuning.best_cv_pr_auc)} / ${num(tuning.default_cv_pr_auc)}`]);
+  }
+  // Preprocessing as it was for this run (older runs did not record it).
+  const prep = run.preprocessing;
+  if (prep && prep.settings) {
+    const columns = prep.columns || {};
+    const freq = Object.keys(columns).filter((c) => columns[c].encoding === "frequency");
+    params.push([t("files.maxCats"), prep.settings.max_categories]);
+    params.push([t("files.freq"), freq.join(", ") || t("files.none")]);
+    params.push([t("files.dropped"), Object.keys(prep.dropped_columns || {}).join(", ") || t("files.none")]);
+  }
+  if (run.train_seconds != null) params.push([t("files.trainTime"), elapsedSeconds(run.train_seconds)]);
   return `<div class="split">
     <div>
       <h2 class="h3" style="margin-bottom:0.75rem">${esc(t("files.heading"))}</h2>
@@ -1392,6 +1577,54 @@ function tabPanel(id, run) {
       </dl>
     </div>
   </div>`;
+}
+
+/** Leakage warnings grouped by column (run_metrics.json "leakage_warnings"). */
+function warningsByColumn(run) {
+  const groups = new Map();
+  for (const w of run.leakage_warnings || []) {
+    const value = w.check === "shap" ? pctOf(w.value) : num(w.value);
+    const text = t(`warn.check.${w.check}`, { v: value });
+    groups.set(w.column, [...(groups.get(w.column) || []), text]);
+  }
+  return groups;
+}
+
+function warningsBox(groups) {
+  if (!groups.size) return "";
+  return `
+    <section class="warn-box" aria-labelledby="warn-heading">
+      <h2 id="warn-heading" class="h3">${esc(t("warn.heading"))}</h2>
+      <p>${esc(t("warn.lede"))}</p>
+      <ul>${[...groups].map(([col, texts]) => `<li><strong>${esc(col)}</strong>: ${esc(texts.join("; "))}</li>`).join("")}</ul>
+      <button class="btn btn-secondary" type="button" data-action="exclude-warned">${esc(t("warn.exclude"))}</button>
+      <p class="warn-status" role="status" aria-live="polite"></p>
+    </section>`;
+}
+
+/** Open New run with the warned columns excluded, the same target and the same settings. */
+async function retrainWithout(run, columns, status) {
+  status.textContent = t("warn.loading");
+  let dataset;
+  try {
+    dataset = await api("/api/dataset");
+  } catch (err) {
+    status.textContent = t("warn.loadError", { msg: err.message });
+    return;
+  }
+  const names = new Set(dataset.columns.map((c) => c.name));
+  const missing = [...columns, run.target].filter((c) => !names.has(c));
+  if (missing.length) {
+    status.textContent = t("warn.otherDataset", { cols: missing.join(", ") });
+    return;
+  }
+  excludedColumns = new Set([...(run.excluded_columns || []), ...columns].filter((c) => names.has(c)));
+  excludedFor = `${dataset.filename}|${dataset.uploaded_at}`;
+  pendingTarget = run.target;
+  trainSettings.mode = run.mode === "tuned" ? "tuned" : "default";
+  if (run.tuning && run.tuning.budget) trainSettings.tuneBudget = run.tuning.budget;
+  if (run.preprocessing && run.preprocessing.settings) trainSettings.maxCategories = run.preprocessing.settings.max_categories;
+  location.hash = "#/new";
 }
 
 async function renderRun(runId) {
@@ -1422,6 +1655,7 @@ async function renderRun(runId) {
     ["m.threshold", num(run.best_threshold, 2)],
   ];
   const f1 = run.f1_score;
+  const warned = warningsByColumn(run);
   const positive = run.positive_class
     ? `<span>${t("run.positiveClass", { pos: `<strong>${esc(run.positive_class)}</strong>` })}${run.negative_class ? ` ${esc(t("run.vs", { neg: run.negative_class }))}` : ""}</span>`
     : "";
@@ -1433,6 +1667,7 @@ async function renderRun(runId) {
         <h1>${esc(t("run.predicting", { target: run.target }))}</h1>
         <p class="meta">
           <span>${t("run.modelMeta", { model: `<strong>${esc(run.model_label || "XGBoost")}</strong>` })}</span>
+          <span>${esc(t(`run.modeMeta.${run.mode === "tuned" ? "tuned" : "default"}`))}</span>
           <span>${esc(runDate(runId))}</span>
           ${positive}
           ${run.n_test ? `<span>${t("run.evaluatedOn", { n: `<strong>${int(run.n_test)}</strong>` })}</span>` : ""}
@@ -1446,6 +1681,7 @@ async function renderRun(runId) {
         <span class="score-bar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(1, f1 || 0)) * 100}%"></span></span></dd></div>
       ${scores.map(([label, value]) => `<div class="score"><dt>${esc(t(label))}</dt><dd>${value}</dd></div>`).join("")}
     </dl>
+    ${warningsBox(warned)}
 
     <div class="tabs" role="tablist" aria-label="${esc(t("run.tabs"))}">
       ${RUN_TABS.map((id, i) => `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}"
@@ -1453,6 +1689,12 @@ async function renderRun(runId) {
     </div>
     ${RUN_TABS.map((id, i) => `<section class="tabpanel" role="tabpanel" id="panel-${id}" aria-labelledby="tab-${id}" tabindex="0" ${i === 0 ? "" : "hidden"}>
       ${tabPanel(id, run)}</section>`).join("")}`);
+
+  const excludeWarned = view.querySelector('[data-action="exclude-warned"]');
+  if (excludeWarned) {
+    excludeWarned.addEventListener("click", () =>
+      retrainWithout(run, [...warned.keys()], view.querySelector(".warn-status")));
+  }
 
   const tabs = [...view.querySelectorAll('[role="tab"]')];
   function select(tab) {
