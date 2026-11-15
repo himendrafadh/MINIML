@@ -1,0 +1,642 @@
+{
+  "preprocessing_version": 1,
+  "created_at": "2026-11-15T02:18:28+00:00",
+  "fitted_on": "training split only",
+  "target": {
+    "column": "target",
+    "positive_class": "1",
+    "negative_class": "0",
+    "reason": "recognised yes/true/1-style label"
+  },
+  "expected_columns": [
+    {
+      "name": "mean radius",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 13.27
+    },
+    {
+      "name": "mean texture",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 18.82
+    },
+    {
+      "name": "mean perimeter",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 85.98
+    },
+    {
+      "name": "mean area",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 541.8
+    },
+    {
+      "name": "mean smoothness",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.09566
+    },
+    {
+      "name": "mean compactness",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.09097
+    },
+    {
+      "name": "mean concavity",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.05999
+    },
+    {
+      "name": "mean concave points",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.03263
+    },
+    {
+      "name": "mean symmetry",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.1781
+    },
+    {
+      "name": "mean fractal dimension",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.06144
+    },
+    {
+      "name": "radius error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.3163
+    },
+    {
+      "name": "texture error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 1.077
+    },
+    {
+      "name": "perimeter error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 2.235
+    },
+    {
+      "name": "area error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 24.25
+    },
+    {
+      "name": "smoothness error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.006369
+    },
+    {
+      "name": "compactness error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.02017
+    },
+    {
+      "name": "concavity error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.02589
+    },
+    {
+      "name": "concave points error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.01067
+    },
+    {
+      "name": "symmetry error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.0187
+    },
+    {
+      "name": "fractal dimension error",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.003114
+    },
+    {
+      "name": "worst radius",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 14.91
+    },
+    {
+      "name": "worst texture",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 25.4
+    },
+    {
+      "name": "worst perimeter",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 97.59
+    },
+    {
+      "name": "worst area",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 683.4
+    },
+    {
+      "name": "worst smoothness",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.1314
+    },
+    {
+      "name": "worst compactness",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.2116
+    },
+    {
+      "name": "worst concavity",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.2298
+    },
+    {
+      "name": "worst concave points",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.09722
+    },
+    {
+      "name": "worst symmetry",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.2819
+    },
+    {
+      "name": "worst fractal dimension",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.07993
+    }
+  ],
+  "dropped_columns": {},
+  "excluded_columns": [],
+  "code_columns": [],
+  "whitespace_handling": {
+    "strip_whitespace": true,
+    "blank_to_nan": true,
+    "null_tokens": [
+      "#n/a",
+      "<na>",
+      "?",
+      "n/a",
+      "na",
+      "nan",
+      "none",
+      "null"
+    ]
+  },
+  "columns": {
+    "mean radius": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 13.27,
+      "feature_names": [
+        "mean_radius"
+      ],
+      "why": "numeric column"
+    },
+    "mean texture": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 18.82,
+      "feature_names": [
+        "mean_texture"
+      ],
+      "why": "numeric column"
+    },
+    "mean perimeter": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 85.98,
+      "feature_names": [
+        "mean_perimeter"
+      ],
+      "why": "numeric column"
+    },
+    "mean area": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 541.8,
+      "feature_names": [
+        "mean_area"
+      ],
+      "why": "numeric column"
+    },
+    "mean smoothness": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.09566,
+      "feature_names": [
+        "mean_smoothness"
+      ],
+      "why": "numeric column"
+    },
+    "mean compactness": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.09097,
+      "feature_names": [
+        "mean_compactness"
+      ],
+      "why": "numeric column"
+    },
+    "mean concavity": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.05999,
+      "feature_names": [
+        "mean_concavity"
+      ],
+      "why": "numeric column"
+    },
+    "mean concave points": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.03263,
+      "feature_names": [
+        "mean_concave_points"
+      ],
+      "why": "numeric column"
+    },
+    "mean symmetry": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.1781,
+      "feature_names": [
+        "mean_symmetry"
+      ],
+      "why": "numeric column"
+    },
+    "mean fractal dimension": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.06144,
+      "feature_names": [
+        "mean_fractal_dimension"
+      ],
+      "why": "numeric column"
+    },
+    "radius error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.3163,
+      "feature_names": [
+        "radius_error"
+      ],
+      "why": "numeric column"
+    },
+    "texture error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 1.077,
+      "feature_names": [
+        "texture_error"
+      ],
+      "why": "numeric column"
+    },
+    "perimeter error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 2.235,
+      "feature_names": [
+        "perimeter_error"
+      ],
+      "why": "numeric column"
+    },
+    "area error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 24.25,
+      "feature_names": [
+        "area_error"
+      ],
+      "why": "numeric column"
+    },
+    "smoothness error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.006369,
+      "feature_names": [
+        "smoothness_error"
+      ],
+      "why": "numeric column"
+    },
+    "compactness error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.02017,
+      "feature_names": [
+        "compactness_error"
+      ],
+      "why": "numeric column"
+    },
+    "concavity error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.02589,
+      "feature_names": [
+        "concavity_error"
+      ],
+      "why": "numeric column"
+    },
+    "concave points error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.01067,
+      "feature_names": [
+        "concave_points_error"
+      ],
+      "why": "numeric column"
+    },
+    "symmetry error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.0187,
+      "feature_names": [
+        "symmetry_error"
+      ],
+      "why": "numeric column"
+    },
+    "fractal dimension error": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.003114,
+      "feature_names": [
+        "fractal_dimension_error"
+      ],
+      "why": "numeric column"
+    },
+    "worst radius": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 14.91,
+      "feature_names": [
+        "worst_radius"
+      ],
+      "why": "numeric column"
+    },
+    "worst texture": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 25.4,
+      "feature_names": [
+        "worst_texture"
+      ],
+      "why": "numeric column"
+    },
+    "worst perimeter": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 97.59,
+      "feature_names": [
+        "worst_perimeter"
+      ],
+      "why": "numeric column"
+    },
+    "worst area": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 683.4,
+      "feature_names": [
+        "worst_area"
+      ],
+      "why": "numeric column"
+    },
+    "worst smoothness": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.1314,
+      "feature_names": [
+        "worst_smoothness"
+      ],
+      "why": "numeric column"
+    },
+    "worst compactness": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.2116,
+      "feature_names": [
+        "worst_compactness"
+      ],
+      "why": "numeric column"
+    },
+    "worst concavity": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.2298,
+      "feature_names": [
+        "worst_concavity"
+      ],
+      "why": "numeric column"
+    },
+    "worst concave points": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.09722,
+      "feature_names": [
+        "worst_concave_points"
+      ],
+      "why": "numeric column"
+    },
+    "worst symmetry": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.2819,
+      "feature_names": [
+        "worst_symmetry"
+      ],
+      "why": "numeric column"
+    },
+    "worst fractal dimension": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.07993,
+      "feature_names": [
+        "worst_fractal_dimension"
+      ],
+      "why": "numeric column"
+    }
+  },
+  "feature_columns": [
+    "mean_radius",
+    "mean_texture",
+    "mean_perimeter",
+    "mean_area",
+    "mean_smoothness",
+    "mean_compactness",
+    "mean_concavity",
+    "mean_concave_points",
+    "mean_symmetry",
+    "mean_fractal_dimension",
+    "radius_error",
+    "texture_error",
+    "perimeter_error",
+    "area_error",
+    "smoothness_error",
+    "compactness_error",
+    "concavity_error",
+    "concave_points_error",
+    "symmetry_error",
+    "fractal_dimension_error",
+    "worst_radius",
+    "worst_texture",
+    "worst_perimeter",
+    "worst_area",
+    "worst_smoothness",
+    "worst_compactness",
+    "worst_concavity",
+    "worst_concave_points",
+    "worst_symmetry",
+    "worst_fractal_dimension"
+  ],
+  "feature_sources": {
+    "mean_radius": "mean radius",
+    "mean_texture": "mean texture",
+    "mean_perimeter": "mean perimeter",
+    "mean_area": "mean area",
+    "mean_smoothness": "mean smoothness",
+    "mean_compactness": "mean compactness",
+    "mean_concavity": "mean concavity",
+    "mean_concave_points": "mean concave points",
+    "mean_symmetry": "mean symmetry",
+    "mean_fractal_dimension": "mean fractal dimension",
+    "radius_error": "radius error",
+    "texture_error": "texture error",
+    "perimeter_error": "perimeter error",
+    "area_error": "area error",
+    "smoothness_error": "smoothness error",
+    "compactness_error": "compactness error",
+    "concavity_error": "concavity error",
+    "concave_points_error": "concave points error",
+    "symmetry_error": "symmetry error",
+    "fractal_dimension_error": "fractal dimension error",
+    "worst_radius": "worst radius",
+    "worst_texture": "worst texture",
+    "worst_perimeter": "worst perimeter",
+    "worst_area": "worst area",
+    "worst_smoothness": "worst smoothness",
+    "worst_compactness": "worst compactness",
+    "worst_concavity": "worst concavity",
+    "worst_concave_points": "worst concave points",
+    "worst_symmetry": "worst symmetry",
+    "worst_fractal_dimension": "worst fractal dimension"
+  },
+  "settings": {
+    "max_categories": 50,
+    "leakage_threshold": 0.98,
+    "test_size": 0.2,
+    "random_state": 42
+  }
+}

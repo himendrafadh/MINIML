@@ -543,6 +543,52 @@ tbody tr.is-best:hover { background: var(--accent-soft); }
   .footer { padding: 1rem; }
 }
 
+/* ---------- Predict page ---------- */
+.predict-picker { display: grid; gap: 0.75rem; margin-bottom: 1.5rem; max-width: 72ch; }
+.select-control {
+  font: inherit; color: var(--ink); background: var(--bg); min-height: 44px; width: 100%;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0.45rem 0.75rem;
+  cursor: pointer;
+}
+.select-control:hover { border-color: var(--ink); }
+.select-control option:disabled { color: var(--muted); }
+.bundle-meta {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; font-size: 0.9rem; color: var(--muted);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 0.75rem 1rem;
+}
+.bundle-meta strong { color: var(--ink); font-weight: 600; }
+.legacy-box {
+  border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  padding: 0.75rem 1rem; font-size: 0.88rem; color: var(--muted);
+}
+.legacy-box ul { margin: 0.4rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; }
+.legacy-pill {
+  display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem;
+  border: 1px solid var(--line-strong); border-radius: 4px; font-size: 0.78rem; color: var(--muted);
+}
+.predict-drop { margin: 1rem 0; max-width: 72ch; }
+.predict-results { margin-top: 1.5rem; }
+.scores.predict-scores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.row-form-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.9rem 1rem; margin: 1rem 0 1.25rem;
+}
+.row-field { display: grid; gap: 0.3rem; align-content: start; }
+.row-field label { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.88rem; font-weight: 600; }
+.row-field .type-tag { font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+.row-field input {
+  font: inherit; color: var(--ink); background: var(--bg); min-height: 44px; width: 100%;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0.4rem 0.7rem;
+}
+.row-field input:hover { border-color: var(--ink); }
+.predict-single-result {
+  margin-top: 1.25rem; border: 2px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); padding: 1rem 1.25rem; max-width: 60ch;
+}
+.predict-single-result .big-pred { font-size: 1.35rem; font-weight: 700; margin: 0.25rem 0; }
+.result-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   /* Bars stay as a static picture of the stage; nothing moves, so no pause control. */

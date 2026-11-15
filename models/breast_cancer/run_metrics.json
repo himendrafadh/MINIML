@@ -1,0 +1,502 @@
+{
+  "run_id": "run_20261115_091837",
+  "target": "target",
+  "model": "logistic_regression",
+  "model_label": "Logistic Regression",
+  "model_file": "logistic_regression_model.joblib",
+  "mode": "default",
+  "hyperparameters": {},
+  "tuning": null,
+  "train_seconds": 0.3,
+  "fit_seconds": 0.0,
+  "negative_class": "0",
+  "positive_class": "1",
+  "excluded_columns": [],
+  "best_threshold": 0.39,
+  "leakage_warnings": [
+    {
+      "column": "worst perimeter",
+      "check": "single_feature",
+      "value": 0.9631,
+      "detail": "on its own it predicts the target with ROC-AUC 0.963"
+    }
+  ],
+  "preprocessing": {
+    "settings": {
+      "max_categories": 50,
+      "leakage_threshold": 0.98,
+      "test_size": 0.2,
+      "random_state": 42
+    },
+    "dropped_columns": {},
+    "columns": {
+      "mean radius": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean texture": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean perimeter": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean area": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean smoothness": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean compactness": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean concavity": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean concave points": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean symmetry": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "mean fractal dimension": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "radius error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "texture error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "perimeter error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "area error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "smoothness error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "compactness error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "concavity error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "concave points error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "symmetry error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "fractal dimension error": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst radius": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst texture": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst perimeter": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst area": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst smoothness": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst compactness": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst concavity": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst concave points": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst symmetry": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "worst fractal dimension": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      }
+    },
+    "fitted_on": "training split only",
+    "preprocessing_version": 1
+  },
+  "threshold_source": "5-fold cross-validation on the training set",
+  "metrics": {
+    "f1": 0.9861111111111112,
+    "precision": 0.9861111111111112,
+    "recall": 0.9861111111111112,
+    "pr_auc": 0.9970652078135953,
+    "roc_auc": 0.9953703703703703,
+    "accuracy": 0.9824561403508771,
+    "baseline_accuracy": 0.631578947368421
+  },
+  "plots": [
+    "confusion_matrix.png",
+    "pr_curve.png",
+    "roc_curve.png",
+    "shap_summary.png"
+  ],
+  "n_train": 455,
+  "n_test": 114,
+  "n_features": 30,
+  "threshold_curve": [
+    {
+      "threshold": 0.1,
+      "f1": 0.9661016949152542
+    },
+    {
+      "threshold": 0.11,
+      "f1": 0.9661016949152542
+    },
+    {
+      "threshold": 0.12,
+      "f1": 0.9661016949152542
+    },
+    {
+      "threshold": 0.13,
+      "f1": 0.9661016949152542
+    },
+    {
+      "threshold": 0.14,
+      "f1": 0.9693877551020408
+    },
+    {
+      "threshold": 0.15,
+      "f1": 0.9693877551020408
+    },
+    {
+      "threshold": 0.16,
+      "f1": 0.9710391822827938
+    },
+    {
+      "threshold": 0.17,
+      "f1": 0.9710391822827938
+    },
+    {
+      "threshold": 0.18,
+      "f1": 0.9710391822827938
+    },
+    {
+      "threshold": 0.19,
+      "f1": 0.9709401709401709
+    },
+    {
+      "threshold": 0.2,
+      "f1": 0.9709401709401709
+    },
+    {
+      "threshold": 0.21,
+      "f1": 0.9709401709401709
+    },
+    {
+      "threshold": 0.22,
+      "f1": 0.9709401709401709
+    },
+    {
+      "threshold": 0.23,
+      "f1": 0.9742710120068611
+    },
+    {
+      "threshold": 0.24,
+      "f1": 0.9741824440619621
+    },
+    {
+      "threshold": 0.25,
+      "f1": 0.9741824440619621
+    },
+    {
+      "threshold": 0.26,
+      "f1": 0.9741824440619621
+    },
+    {
+      "threshold": 0.27,
+      "f1": 0.9741824440619621
+    },
+    {
+      "threshold": 0.28,
+      "f1": 0.9758620689655172
+    },
+    {
+      "threshold": 0.29,
+      "f1": 0.9758620689655172
+    },
+    {
+      "threshold": 0.3,
+      "f1": 0.9758620689655172
+    },
+    {
+      "threshold": 0.31,
+      "f1": 0.9758620689655172
+    },
+    {
+      "threshold": 0.32,
+      "f1": 0.9758620689655172
+    },
+    {
+      "threshold": 0.33,
+      "f1": 0.9757785467128027
+    },
+    {
+      "threshold": 0.34,
+      "f1": 0.9740034662045061
+    },
+    {
+      "threshold": 0.35,
+      "f1": 0.9740034662045061
+    },
+    {
+      "threshold": 0.36,
+      "f1": 0.9756944444444444
+    },
+    {
+      "threshold": 0.37,
+      "f1": 0.9756944444444444
+    },
+    {
+      "threshold": 0.38,
+      "f1": 0.9756944444444444
+    },
+    {
+      "threshold": 0.39,
+      "f1": 0.9825174825174825
+    },
+    {
+      "threshold": 0.4,
+      "f1": 0.9825174825174825
+    },
+    {
+      "threshold": 0.41,
+      "f1": 0.9807355516637478
+    },
+    {
+      "threshold": 0.42,
+      "f1": 0.9807355516637478
+    },
+    {
+      "threshold": 0.43,
+      "f1": 0.9824561403508771
+    },
+    {
+      "threshold": 0.44,
+      "f1": 0.9824561403508771
+    },
+    {
+      "threshold": 0.45,
+      "f1": 0.9823943661971831
+    },
+    {
+      "threshold": 0.46,
+      "f1": 0.9823943661971831
+    },
+    {
+      "threshold": 0.47,
+      "f1": 0.9823943661971831
+    },
+    {
+      "threshold": 0.48,
+      "f1": 0.9823943661971831
+    },
+    {
+      "threshold": 0.49,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.5,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.51,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.52,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.53,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.54,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.55,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.56,
+      "f1": 0.9805996472663139
+    },
+    {
+      "threshold": 0.57,
+      "f1": 0.9823321554770318
+    },
+    {
+      "threshold": 0.58,
+      "f1": 0.9805309734513274
+    },
+    {
+      "threshold": 0.59,
+      "f1": 0.9805309734513274
+    },
+    {
+      "threshold": 0.6,
+      "f1": 0.9769094138543517
+    },
+    {
+      "threshold": 0.61,
+      "f1": 0.9769094138543517
+    },
+    {
+      "threshold": 0.62,
+      "f1": 0.9769094138543517
+    },
+    {
+      "threshold": 0.63,
+      "f1": 0.9769094138543517
+    },
+    {
+      "threshold": 0.64,
+      "f1": 0.9769094138543517
+    },
+    {
+      "threshold": 0.65,
+      "f1": 0.9732620320855615
+    },
+    {
+      "threshold": 0.66,
+      "f1": 0.9714285714285714
+    },
+    {
+      "threshold": 0.67,
+      "f1": 0.9714285714285714
+    },
+    {
+      "threshold": 0.68,
+      "f1": 0.9714285714285714
+    },
+    {
+      "threshold": 0.69,
+      "f1": 0.9695885509838998
+    },
+    {
+      "threshold": 0.7,
+      "f1": 0.9695885509838998
+    },
+    {
+      "threshold": 0.71,
+      "f1": 0.9658886894075404
+    },
+    {
+      "threshold": 0.72,
+      "f1": 0.9658886894075404
+    },
+    {
+      "threshold": 0.73,
+      "f1": 0.9640287769784173
+    },
+    {
+      "threshold": 0.74,
+      "f1": 0.9640287769784173
+    },
+    {
+      "threshold": 0.75,
+      "f1": 0.9640287769784173
+    },
+    {
+      "threshold": 0.76,
+      "f1": 0.9621621621621622
+    },
+    {
+      "threshold": 0.77,
+      "f1": 0.9620253164556962
+    },
+    {
+      "threshold": 0.78,
+      "f1": 0.9601449275362319
+    },
+    {
+      "threshold": 0.79,
+      "f1": 0.9601449275362319
+    },
+    {
+      "threshold": 0.8,
+      "f1": 0.9544626593806922
+    },
+    {
+      "threshold": 0.81,
+      "f1": 0.9525547445255474
+    },
+    {
+      "threshold": 0.82,
+      "f1": 0.9525547445255474
+    },
+    {
+      "threshold": 0.83,
+      "f1": 0.9506398537477148
+    },
+    {
+      "threshold": 0.84,
+      "f1": 0.9506398537477148
+    },
+    {
+      "threshold": 0.85,
+      "f1": 0.9506398537477148
+    },
+    {
+      "threshold": 0.86,
+      "f1": 0.9506398537477148
+    },
+    {
+      "threshold": 0.87,
+      "f1": 0.9523809523809523
+    },
+    {
+      "threshold": 0.88,
+      "f1": 0.9446494464944649
+    },
+    {
+      "threshold": 0.89,
+      "f1": 0.9387755102040817
+    },
+    {
+      "threshold": 0.9,
+      "f1": 0.9348230912476723
+    }
+  ]
+}

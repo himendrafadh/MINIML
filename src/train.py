@@ -19,6 +19,7 @@ import csv
 import json
 import logging
 import os
+import shutil
 import sys
 import time
 from datetime import datetime
@@ -331,7 +332,7 @@ def migrate_log_header(log_path: Path) -> list[str]:
     A file whose header is something else entirely is left untouched and appended to
     using its own header.
     """
-    with log_path.open(newline="") as f:
+    with log_path.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = list(reader.fieldnames or [])
         rows = list(reader)
@@ -345,7 +346,7 @@ def migrate_log_header(log_path: Path) -> list[str]:
             row[col] = LEGACY_DEFAULTS.get(col, "")
     header = LOG_HEADER + [c for c in fieldnames if c not in LOG_HEADER]
     tmp_path = log_path.with_suffix(".csv.tmp")
-    with tmp_path.open("w", newline="") as f:
+    with tmp_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=header, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
@@ -358,7 +359,7 @@ def append_to_experiment_log(log_path: Path, row: dict) -> None:
     """Append one row to the global CSV, writing the header on first use."""
     is_new = not log_path.exists() or log_path.stat().st_size == 0
     fieldnames = LOG_HEADER if is_new else migrate_log_header(log_path)
-    with log_path.open("a", newline="") as f:
+    with log_path.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         if is_new:
             writer.writeheader()
@@ -383,12 +384,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--tune-time", type=float, default=180,
                    help="Tuned mode: time limit per model in seconds, checked between CV folds")
     p.add_argument("--tune-folds", type=int, default=3, help="Tuned mode: CV folds for the search")
-    p.add_argument("--threshold-min", type=float, default=0.1)
-    p.add_argument("--threshold-max", type=float, default=0.9)
+    p.add_argument("--threshold-min", type=float, default=0.05)
+    p.add_argument("--threshold-max", type=float, default=0.95)
     p.add_argument("--threshold-step", type=float, default=0.01)
     p.add_argument("--cv-folds", type=int, default=5,
                    help="Folds used to choose the threshold on the training set (0 = choose on the test set)")
     p.add_argument("--shap-samples", type=int, default=2000, help="Max test rows used for SHAP")
+    p.add_argument("--export-dir", type=Path, default=None,
+                   help="Optional dataset model bundle folder (e.g. models/<dataset>) to also save model + metrics + preprocessing.json")
     p.add_argument("--random-state", type=int, default=42)
     p.add_argument("--log-level", default="INFO")
     return p.parse_args()
@@ -457,6 +460,11 @@ def main() -> None:
     spec.save(model, run_dir / spec.filename)
     logger.info("Saved model -> %s", run_dir / spec.filename)
 
+    prep_src = args.train_path.parent / "preprocessing.json"
+    if prep_src.exists():
+        shutil.copy2(prep_src, run_dir / "preprocessing.json")
+        logger.info("Copied preprocessing spec -> %s", run_dir / "preprocessing.json")
+
     # Evaluation + explainability plots (each one is optional / non-fatal).
     labels = load_class_labels(args.train_path)
     meta = load_metadata(args.train_path)
@@ -480,18 +488,37 @@ def main() -> None:
             warnings.append(dominant)
             logger.warning("Possible leakage in '%s': %s", dominant["column"], dominant["detail"])
 
-    (run_dir / "run_metrics.json").write_text(json.dumps({
+    run_metrics_text = json.dumps({
         "run_id": run_id, "target": args.target, "model": spec.key, "model_label": spec.label,
         "model_file": spec.filename, "mode": args.mode, "hyperparameters": used, "tuning": tuning_report,
         "train_seconds": train_seconds, "fit_seconds": round(fit_seconds, 1), **labels,
         "excluded_columns": meta.get("excluded_columns", []), "best_threshold": best_t,
         "leakage_warnings": warnings,
         # how the data was prepared for this run, so a later preprocess cannot rewrite history
-        "preprocessing": {k: meta.get(k) for k in ("settings", "dropped_columns", "columns", "fitted_on")},
+        "preprocessing": {k: meta.get(k) for k in ("settings", "dropped_columns", "columns", "fitted_on", "preprocessing_version")},
         "threshold_source": threshold_source,
         "metrics": metrics, "plots": saved_plots, "n_train": len(X_train), "n_test": len(X_test),
         "n_features": X_train.shape[1], "threshold_curve": curve.to_dict(orient="records"),
-    }, indent=2))
+    }, indent=2)
+    (run_dir / "run_metrics.json").write_text(run_metrics_text)
+
+    if args.export_dir is not None:
+        exp = args.export_dir
+        has_legacy = (
+            exp.exists()
+            and not (exp / "preprocessing.json").exists()
+            and any(p.is_file() and (p.name == "metadata.json" or p.suffix in {".json", ".joblib", ".txt", ".cbm"}) for p in exp.iterdir())
+        )
+        if has_legacy:
+            logger.warning("Skipped export to %s because legacy model files exist without preprocessing.json", exp)
+        else:
+            exp.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(run_dir / spec.filename, exp / spec.filename)
+            if (run_dir / "preprocessing.json").exists():
+                shutil.copy2(run_dir / "preprocessing.json", exp / "preprocessing.json")
+            (exp / "run_metrics.json").write_text(run_metrics_text)
+            (exp / f"{spec.key}_metrics.json").write_text(run_metrics_text)
+            logger.info("Exported inference bundle -> %s (%s)", exp, spec.filename)
 
     append_to_experiment_log(args.output_dir / "experiments_log.csv", {
         "Timestamp": run_id,

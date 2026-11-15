@@ -39,13 +39,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from models import DEFAULT_MODEL, MODELS
-from preprocess import read_dataset
+from models import DEFAULT_MODEL, LEGACY_UNSUPPORTED_MESSAGE, MODELS, check_prediction_support
+from predict import load_bundle, predict_dataframe, predict_one, read_csv_bytes
+from preprocess import InputValidationError, NULL_TOKENS, read_dataset
 
 # --------------------------------------------------------------------------- #
 # Paths & constants
@@ -54,6 +55,7 @@ SRC_DIR = Path(__file__).resolve().parent
 # AUTOML_ROOT lets tests point data/ and outputs/ somewhere else.
 ROOT = Path(os.getenv("AUTOML_ROOT", SRC_DIR.parent)).resolve()
 RAW_DIR = ROOT / "data" / "raw"
+MODELS_DIR = ROOT / "models"
 DATASET_PATH = RAW_DIR / "dataset.csv"
 DATASET_INFO_PATH = RAW_DIR / "dataset_info.json"
 OUTPUT_DIR = ROOT / "outputs"
@@ -61,6 +63,10 @@ LOG_PATH = OUTPUT_DIR / "experiments_log.csv"
 STATIC_DIR = SRC_DIR / "static"
 
 STEP_TIMEOUT_S = 1800
+MAX_DATASET_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB upload cap for training datasets
+MAX_PREDICT_FILE_BYTES = 10 * 1024 * 1024    # 10 MB upload cap for CSV prediction
+MAX_PREDICT_ROWS = 50_000                  # row cap for synchronous /api/predict calls
+MAX_STORED_PREDICTIONS = 10
 ALLOWED_EXTENSIONS = {".csv", ".tsv", ".txt"}
 RUN_ID_RE = re.compile(r"^run_\d{8}_\d{6}$")
 MODEL_MEDIA_TYPES = {".json": "application/json", ".txt": "text/plain"}
@@ -99,9 +105,11 @@ def profile_column(series: pd.Series, n_rows: int) -> dict:
     text = series.astype("string").str.strip()
     missing = series.isna() | (text == "")
     values = series[~missing]
-    as_number = pd.to_numeric(values, errors="coerce")
+    is_null_tok = series.notna() & text.str.lower().isin(NULL_TOKENS)
+    numeric_candidates = series[~(missing | is_null_tok)]
+    as_number = pd.to_numeric(numeric_candidates, errors="coerce")
     is_numeric = (
-        len(values) > 0
+        len(numeric_candidates) > 0
         and not pd.api.types.is_bool_dtype(series)
         and as_number.notna().all()
     )
@@ -110,16 +118,16 @@ def profile_column(series: pd.Series, n_rows: int) -> dict:
     info = {
         "name": str(series.name),
         "kind": "numeric" if is_numeric else "text",
-        "n_missing": int(missing.sum()),
+        "n_missing": int((missing | is_null_tok).sum()) if is_numeric else int(missing.sum()),
         "n_unique": n_unique,
         "binary": n_unique == 2,
         "id_like": n_unique == n_rows and n_rows > 1 and not missing.any()
                    and not (is_numeric and pd.api.types.is_float_dtype(as_number)
-                            and not np.all(np.mod(as_number, 1) == 0)),
+                            and not np.all(np.mod(as_number[np.isfinite(as_number)], 1) == 0)),
     }
 
     finite = as_number[np.isfinite(as_number)] if is_numeric else None
-    if is_numeric and n_unique > 10 and len(finite):
+    if is_numeric and n_unique > 10 and finite is not None and len(finite):
         counts, edges = np.histogram(finite.astype(float), bins=12)
         info["histogram"] = {
             "counts": counts.astype(int).tolist(),
@@ -273,7 +281,7 @@ def read_log() -> list[dict]:
     if not LOG_PATH.exists():
         return []
     try:
-        with LOG_PATH.open(newline="") as f:
+        with LOG_PATH.open(newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
     except (OSError, csv.Error) as exc:
         raise HTTPException(500, f"could not read experiments_log.csv: {exc}") from exc
@@ -344,18 +352,37 @@ def upload_dataset(file: UploadFile = File(...)) -> dict:
         raise HTTPException(400, "upload a .csv, .tsv or .txt file")
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    tmp_path = RAW_DIR / "upload.tmp"
-    with tmp_path.open("wb") as out:
-        shutil.copyfileobj(file.file, out)
+    token = uuid.uuid4().hex
+    tmp_path = RAW_DIR / f"upload_{token}.tmp"
+    info_tmp = RAW_DIR / f"info_{token}.tmp"
     try:
-        info = profile_dataset(tmp_path, name)
-    except Exception as exc:  # noqa: BLE001 - any parse problem is a bad upload
-        tmp_path.unlink(missing_ok=True)
-        raise HTTPException(400, f"could not read {name}: {exc}") from exc
+        total = 0
+        with tmp_path.open("wb") as out:
+            while True:
+                chunk = file.file.read(64 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_DATASET_UPLOAD_BYTES:
+                    limit_mb = MAX_DATASET_UPLOAD_BYTES // (1024 * 1024)
+                    raise HTTPException(413, f"file exceeds maximum allowed size ({limit_mb} MB)")
+                out.write(chunk)
+        try:
+            info = profile_dataset(tmp_path, name)
+        except Exception as exc:  # noqa: BLE001 - any parse problem is a bad upload
+            raise HTTPException(400, f"could not read {name}: {exc}") from exc
 
-    tmp_path.replace(DATASET_PATH)
-    DATASET_INFO_PATH.write_text(json.dumps(info))
-    return info
+        info_text = json.dumps(info)
+        with JOBS_LOCK:
+            if CURRENT_JOB_ID is not None:
+                raise HTTPException(409, "a training job is running; wait for it to finish first")
+            info_tmp.write_text(info_text, encoding="utf-8")
+            os.replace(tmp_path, DATASET_PATH)
+            os.replace(info_tmp, DATASET_INFO_PATH)
+        return info
+    finally:
+        tmp_path.unlink(missing_ok=True)
+        info_tmp.unlink(missing_ok=True)
 
 
 @app.post("/api/jobs", status_code=202)
@@ -473,6 +500,282 @@ def get_log_file() -> FileResponse:
     if not LOG_PATH.exists():
         raise HTTPException(404, "no runs logged yet")
     return FileResponse(LOG_PATH, media_type="text/csv", filename="experiments_log.csv")
+
+
+# --------------------------------------------------------------------------- #
+# Inference registry & prediction endpoints
+# --------------------------------------------------------------------------- #
+PREDICTIONS: dict[str, bytes] = {}
+PREDICTIONS_LOCK = threading.Lock()
+
+
+class RowPredictRequest(BaseModel):
+    bundle_id: str
+    row: dict[str, object]
+
+
+def _read_json_file(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _expected_fields_from_spec(spec: dict | None) -> list[dict]:
+    if not spec or not isinstance(spec.get("expected_columns"), list):
+        return []
+    cols_meta = spec.get("columns", {})
+    fields = []
+    for entry in spec["expected_columns"]:
+        name = entry["name"]
+        col_info = cols_meta.get(name, {})
+        cats = col_info.get("categories")
+        fields.append({
+            "name": name,
+            "type": entry.get("type", "categorical"),
+            "is_code": bool(entry.get("is_code", False)),
+            "encoding": entry.get("encoding", ""),
+            "default": entry.get("default"),
+            "options": cats[:50] if isinstance(cats, list) else [],
+        })
+    return fields
+
+
+def _scan_predict_registry() -> tuple[list[dict], dict[str, tuple[Path, str]]]:
+    """Discover trained model bundles under models/ and outputs/run_* safely."""
+    bundles: list[dict] = []
+    lookup: dict[str, tuple[Path, str]] = {}
+
+    if MODELS_DIR.is_dir():
+        for folder in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir() and not p.name.startswith(".")):
+            supported, reason = check_prediction_support(folder)
+            spec = _read_json_file(folder / "preprocessing.json") if supported else None
+            legacy_meta = _read_json_file(folder / "metadata.json")
+            run_metrics = _read_json_file(folder / "run_metrics.json")
+            fields = _expected_fields_from_spec(spec)
+            target = (
+                (spec or {}).get("target", {}).get("column")
+                or (legacy_meta or {}).get("target")
+                or (run_metrics or {}).get("target")
+                or ""
+            )
+            pos = (spec or {}).get("target", {}).get("positive_class") or (legacy_meta or {}).get("positive_class")
+            neg = (spec or {}).get("target", {}).get("negative_class") or (legacy_meta or {}).get("negative_class")
+
+            # Enumerate models either from MODELS filenames on disk or legacy metadata.json.
+            seen_keys: set[str] = set()
+            for key, mspec in MODELS.items():
+                if not (folder / mspec.filename).is_file():
+                    continue
+                seen_keys.add(key)
+                mfile = _read_json_file(folder / f"{key}_metrics.json")
+                if not mfile and run_metrics and run_metrics.get("model") == key:
+                    mfile = run_metrics
+                legacy_entry = ((legacy_meta or {}).get("models") or {}).get(key, {})
+                bid = f"models:{folder.name}:{key}"
+                threshold = (mfile or {}).get("best_threshold")
+                if threshold is None:
+                    threshold = legacy_entry.get("threshold")
+                metrics = (mfile or {}).get("metrics") or {
+                    "f1": legacy_entry.get("test_f1"),
+                    "accuracy": legacy_entry.get("test_accuracy"),
+                    "roc_auc": legacy_entry.get("test_roc_auc"),
+                }
+                lookup[bid] = (folder, key)
+                bundles.append({
+                    "id": bid,
+                    "source": "models",
+                    "dataset": folder.name,
+                    "target": target,
+                    "model_key": key,
+                    "model_label": mspec.label,
+                    "supported": supported,
+                    "reason": "" if supported else (reason or LEGACY_UNSUPPORTED_MESSAGE),
+                    "threshold": threshold,
+                    "positive_class": pos,
+                    "negative_class": neg,
+                    "metrics": metrics,
+                    "expected_columns": fields,
+                })
+
+            if legacy_meta and isinstance(legacy_meta.get("models"), dict):
+                for key, legacy_entry in legacy_meta["models"].items():
+                    if key in seen_keys or key not in MODELS:
+                        continue
+                    mspec = MODELS[key]
+                    bid = f"models:{folder.name}:{key}"
+                    lookup[bid] = (folder, key)
+                    bundles.append({
+                        "id": bid,
+                        "source": "models",
+                        "dataset": folder.name,
+                        "target": target,
+                        "model_key": key,
+                        "model_label": legacy_entry.get("label") or mspec.label,
+                        "supported": False,
+                        "reason": LEGACY_UNSUPPORTED_MESSAGE,
+                        "threshold": legacy_entry.get("threshold"),
+                        "positive_class": pos,
+                        "negative_class": neg,
+                        "metrics": {
+                            "f1": legacy_entry.get("test_f1"),
+                            "accuracy": legacy_entry.get("test_accuracy"),
+                            "roc_auc": legacy_entry.get("test_roc_auc"),
+                        },
+                        "expected_columns": [],
+                    })
+
+    if OUTPUT_DIR.is_dir():
+        for folder in sorted((p for p in OUTPUT_DIR.iterdir() if p.is_dir() and RUN_ID_RE.match(p.name)), reverse=True):
+            run_metrics = _read_json_file(folder / "run_metrics.json")
+            key = (run_metrics or {}).get("model") or DEFAULT_MODEL
+            if key not in MODELS:
+                continue
+            mspec = MODELS[key]
+            if not (folder / mspec.filename).is_file():
+                continue
+            supported, reason = check_prediction_support(folder)
+            spec = _read_json_file(folder / "preprocessing.json") if supported else None
+            bid = f"runs:{folder.name}:{key}"
+            lookup[bid] = (folder, key)
+            bundles.append({
+                "id": bid,
+                "source": "outputs",
+                "dataset": folder.name,
+                "target": (run_metrics or {}).get("target", ""),
+                "model_key": key,
+                "model_label": (run_metrics or {}).get("model_label") or mspec.label,
+                "supported": supported,
+                "reason": "" if supported else (reason or LEGACY_UNSUPPORTED_MESSAGE),
+                "threshold": (run_metrics or {}).get("best_threshold"),
+                "positive_class": (run_metrics or {}).get("positive_class"),
+                "negative_class": (run_metrics or {}).get("negative_class"),
+                "metrics": (run_metrics or {}).get("metrics") or {},
+                "expected_columns": _expected_fields_from_spec(spec),
+            })
+
+    return bundles, lookup
+
+
+def _load_bundle_or_400(bundle_id: str):
+    _, lookup = _scan_predict_registry()
+    if bundle_id not in lookup:
+        raise HTTPException(404, f"unknown model bundle '{bundle_id}'")
+    folder, model_key = lookup[bundle_id]
+    try:
+        return load_bundle(
+            folder,
+            model_key=model_key,
+            allowed_roots=(MODELS_DIR.resolve(), OUTPUT_DIR.resolve()),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (FileNotFoundError, PermissionError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/predict/models")
+def list_predict_models() -> dict:
+    bundles, _ = _scan_predict_registry()
+    return {
+        "bundles": bundles,
+        "limits": {
+            "max_file_bytes": MAX_PREDICT_FILE_BYTES,
+            "max_rows": MAX_PREDICT_ROWS,
+        },
+    }
+
+
+@app.post("/api/predict")
+def predict_csv_endpoint(
+    bundle_id: str = Form(...),
+    file: UploadFile = File(...),
+) -> dict:
+    bundle = _load_bundle_or_400(bundle_id)
+    name = Path(file.filename or "input.csv").name
+    if Path(name).suffix.lower() not in ALLOWED_EXTENSIONS:
+        raise HTTPException(400, "upload a .csv, .tsv or .txt file")
+
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = file.file.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_PREDICT_FILE_BYTES:
+            limit_mb = MAX_PREDICT_FILE_BYTES // (1024 * 1024)
+            raise HTTPException(413, f"file exceeds maximum allowed size ({limit_mb} MB)")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
+    if not raw.strip():
+        raise HTTPException(400, "uploaded CSV is empty")
+
+    try:
+        df = read_csv_bytes(raw, max_rows=MAX_PREDICT_ROWS)
+        out_df, warnings = predict_dataframe(bundle, df, include_inputs=True)
+    except InputValidationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(400, f"could not process CSV: {exc}") from exc
+
+    csv_bytes = out_df.to_csv(index=False).encode("utf-8")
+    pred_id = uuid.uuid4().hex[:12]
+    with PREDICTIONS_LOCK:
+        if len(PREDICTIONS) >= MAX_STORED_PREDICTIONS:
+            oldest = next(iter(PREDICTIONS))
+            PREDICTIONS.pop(oldest, None)
+        PREDICTIONS[pred_id] = csv_bytes
+
+    preview_limit = 200
+    preview_rows = [
+        {
+            "row": int(i + 1),
+            "probability": float(out_df["probability"].iloc[i]),
+            "predicted_label": str(out_df["predicted_label"].iloc[i]),
+        }
+        for i in range(min(len(out_df), preview_limit))
+    ]
+    positive_count = int((out_df["predicted_label"] == bundle.positive_class).sum())
+    return {
+        "prediction_id": pred_id,
+        "bundle_id": bundle_id,
+        "model_label": bundle.model_label,
+        "threshold": float(bundle.threshold),
+        "positive_class": bundle.positive_class,
+        "negative_class": bundle.negative_class,
+        "n_rows": int(len(out_df)),
+        "positive_count": positive_count,
+        "warnings": warnings,
+        "preview_limit": preview_limit,
+        "rows": preview_rows,
+        "download_url": f"/api/predict/{pred_id}/download",
+    }
+
+
+@app.post("/api/predict/row")
+def predict_row_endpoint(req: RowPredictRequest) -> dict:
+    bundle = _load_bundle_or_400(req.bundle_id)
+    try:
+        return predict_one(bundle, req.row)
+    except InputValidationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/predict/{prediction_id}/download")
+def download_predictions(prediction_id: str) -> Response:
+    with PREDICTIONS_LOCK:
+        payload = PREDICTIONS.get(prediction_id)
+    if payload is None:
+        raise HTTPException(404, "prediction file not found or expired")
+    return Response(
+        content=payload,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="predictions.csv"'},
+    )
 
 
 # --------------------------------------------------------------------------- #

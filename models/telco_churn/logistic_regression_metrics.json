@@ -1,0 +1,506 @@
+{
+  "run_id": "run_20261115_091724",
+  "target": "Churn Label",
+  "model": "logistic_regression",
+  "model_label": "Logistic Regression",
+  "model_file": "logistic_regression_model.joblib",
+  "mode": "default",
+  "hyperparameters": {},
+  "tuning": null,
+  "train_seconds": 0.3,
+  "fit_seconds": 0.0,
+  "negative_class": "No",
+  "positive_class": "Yes",
+  "excluded_columns": [
+    "Churn Score",
+    "Churn Reason",
+    "CLTV"
+  ],
+  "best_threshold": 0.61,
+  "leakage_warnings": [
+    {
+      "column": "Churn Value",
+      "check": "name",
+      "value": null,
+      "detail": "the name shares 'churn' with the target 'Churn Label'"
+    }
+  ],
+  "preprocessing": {
+    "settings": {
+      "max_categories": 50,
+      "leakage_threshold": 0.98,
+      "test_size": 0.2,
+      "random_state": 42
+    },
+    "dropped_columns": {
+      "CustomerID": "ID-like (every value is unique)",
+      "Count": "constant column",
+      "Country": "constant column",
+      "State": "constant column",
+      "Churn Value": "target leakage (|corr with target| = 1.000)"
+    },
+    "columns": {
+      "City": {
+        "encoding": "frequency",
+        "why": "text categories; 1128 categories > 50",
+        "n_categories": 1128
+      },
+      "Zip Code": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "Lat Long": {
+        "encoding": "frequency",
+        "why": "text categories; 1650 categories > 50",
+        "n_categories": 1650
+      },
+      "Latitude": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "Longitude": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "Gender": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "Senior Citizen": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "Partner": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "Dependents": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "Tenure Months": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "Phone Service": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "Multiple Lines": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Internet Service": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Online Security": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Online Backup": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Device Protection": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Tech Support": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Streaming TV": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Streaming Movies": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Contract": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "Paperless Billing": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "Payment Method": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 4
+      },
+      "Monthly Charges": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "Total Charges": {
+        "encoding": "numeric",
+        "why": "numbers stored as text"
+      }
+    },
+    "fitted_on": "training split only",
+    "preprocessing_version": 1
+  },
+  "threshold_source": "5-fold cross-validation on the training set",
+  "metrics": {
+    "f1": 0.6285714285714286,
+    "precision": 0.5665236051502146,
+    "recall": 0.7058823529411765,
+    "pr_auc": 0.6393414596695233,
+    "roc_auc": 0.8475496654524787,
+    "accuracy": 0.7785663591199432,
+    "baseline_accuracy": 0.7345635202271115
+  },
+  "plots": [
+    "confusion_matrix.png",
+    "pr_curve.png",
+    "roc_curve.png",
+    "shap_summary.png"
+  ],
+  "n_train": 5634,
+  "n_test": 1409,
+  "n_features": 35,
+  "threshold_curve": [
+    {
+      "threshold": 0.1,
+      "f1": 0.5165260196905767
+    },
+    {
+      "threshold": 0.11,
+      "f1": 0.5207627873819284
+    },
+    {
+      "threshold": 0.12,
+      "f1": 0.5271513620782969
+    },
+    {
+      "threshold": 0.13,
+      "f1": 0.5319926873857403
+    },
+    {
+      "threshold": 0.14,
+      "f1": 0.5374791782343142
+    },
+    {
+      "threshold": 0.15,
+      "f1": 0.5421574126004861
+    },
+    {
+      "threshold": 0.16,
+      "f1": 0.5473087818696883
+    },
+    {
+      "threshold": 0.17,
+      "f1": 0.5506802069361947
+    },
+    {
+      "threshold": 0.18,
+      "f1": 0.5560085420306736
+    },
+    {
+      "threshold": 0.19,
+      "f1": 0.5619216381177398
+    },
+    {
+      "threshold": 0.2,
+      "f1": 0.5668193586934873
+    },
+    {
+      "threshold": 0.21,
+      "f1": 0.5698234349919743
+    },
+    {
+      "threshold": 0.22,
+      "f1": 0.5752535496957404
+    },
+    {
+      "threshold": 0.23,
+      "f1": 0.57979922147101
+    },
+    {
+      "threshold": 0.24,
+      "f1": 0.5817506193228736
+    },
+    {
+      "threshold": 0.25,
+      "f1": 0.5832639467110741
+    },
+    {
+      "threshold": 0.26,
+      "f1": 0.5865263157894737
+    },
+    {
+      "threshold": 0.27,
+      "f1": 0.5903102422439439
+    },
+    {
+      "threshold": 0.28,
+      "f1": 0.5925133689839572
+    },
+    {
+      "threshold": 0.29,
+      "f1": 0.5952124218244554
+    },
+    {
+      "threshold": 0.3,
+      "f1": 0.5979965156794426
+    },
+    {
+      "threshold": 0.31,
+      "f1": 0.6016224512168384
+    },
+    {
+      "threshold": 0.32,
+      "f1": 0.6039911308203991
+    },
+    {
+      "threshold": 0.33,
+      "f1": 0.6060741402411791
+    },
+    {
+      "threshold": 0.34,
+      "f1": 0.6081081081081081
+    },
+    {
+      "threshold": 0.35,
+      "f1": 0.6114013172836702
+    },
+    {
+      "threshold": 0.36,
+      "f1": 0.6160919540229886
+    },
+    {
+      "threshold": 0.37,
+      "f1": 0.6173469387755102
+    },
+    {
+      "threshold": 0.38,
+      "f1": 0.6204805225099137
+    },
+    {
+      "threshold": 0.39,
+      "f1": 0.6232667450058754
+    },
+    {
+      "threshold": 0.4,
+      "f1": 0.6249407302038881
+    },
+    {
+      "threshold": 0.41,
+      "f1": 0.6247008137865007
+    },
+    {
+      "threshold": 0.42,
+      "f1": 0.6286960736791081
+    },
+    {
+      "threshold": 0.43,
+      "f1": 0.6316821971554684
+    },
+    {
+      "threshold": 0.44,
+      "f1": 0.6337223739756642
+    },
+    {
+      "threshold": 0.45,
+      "f1": 0.6330321285140562
+    },
+    {
+      "threshold": 0.46,
+      "f1": 0.635670731707317
+    },
+    {
+      "threshold": 0.47,
+      "f1": 0.6367598051781594
+    },
+    {
+      "threshold": 0.48,
+      "f1": 0.6378462334972819
+    },
+    {
+      "threshold": 0.49,
+      "f1": 0.6384092098377813
+    },
+    {
+      "threshold": 0.5,
+      "f1": 0.6404019037546271
+    },
+    {
+      "threshold": 0.51,
+      "f1": 0.6422067487948581
+    },
+    {
+      "threshold": 0.52,
+      "f1": 0.6439024390243903
+    },
+    {
+      "threshold": 0.53,
+      "f1": 0.6445783132530121
+    },
+    {
+      "threshold": 0.54,
+      "f1": 0.6469122126834672
+    },
+    {
+      "threshold": 0.55,
+      "f1": 0.6491178941472977
+    },
+    {
+      "threshold": 0.56,
+      "f1": 0.6486793524566884
+    },
+    {
+      "threshold": 0.57,
+      "f1": 0.6482758620689655
+    },
+    {
+      "threshold": 0.58,
+      "f1": 0.648491879350348
+    },
+    {
+      "threshold": 0.59,
+      "f1": 0.6504112808460635
+    },
+    {
+      "threshold": 0.6,
+      "f1": 0.6498665876074711
+    },
+    {
+      "threshold": 0.61,
+      "f1": 0.6506746626686657
+    },
+    {
+      "threshold": 0.62,
+      "f1": 0.6478787878787878
+    },
+    {
+      "threshold": 0.63,
+      "f1": 0.649079754601227
+    },
+    {
+      "threshold": 0.64,
+      "f1": 0.6478260869565218
+    },
+    {
+      "threshold": 0.65,
+      "f1": 0.6469477658904972
+    },
+    {
+      "threshold": 0.66,
+      "f1": 0.645899554990464
+    },
+    {
+      "threshold": 0.67,
+      "f1": 0.6449532408900355
+    },
+    {
+      "threshold": 0.68,
+      "f1": 0.639763779527559
+    },
+    {
+      "threshold": 0.69,
+      "f1": 0.6394648829431439
+    },
+    {
+      "threshold": 0.7,
+      "f1": 0.638095238095238
+    },
+    {
+      "threshold": 0.71,
+      "f1": 0.6331381329658974
+    },
+    {
+      "threshold": 0.72,
+      "f1": 0.6300699300699301
+    },
+    {
+      "threshold": 0.73,
+      "f1": 0.6260623229461756
+    },
+    {
+      "threshold": 0.74,
+      "f1": 0.6235632183908046
+    },
+    {
+      "threshold": 0.75,
+      "f1": 0.6187522801897117
+    },
+    {
+      "threshold": 0.76,
+      "f1": 0.616530156366344
+    },
+    {
+      "threshold": 0.77,
+      "f1": 0.6035727860129229
+    },
+    {
+      "threshold": 0.78,
+      "f1": 0.588098016336056
+    },
+    {
+      "threshold": 0.79,
+      "f1": 0.572224432948667
+    },
+    {
+      "threshold": 0.8,
+      "f1": 0.5562805872756933
+    },
+    {
+      "threshold": 0.81,
+      "f1": 0.5343447113358618
+    },
+    {
+      "threshold": 0.82,
+      "f1": 0.5107127240926979
+    },
+    {
+      "threshold": 0.83,
+      "f1": 0.48787061994609165
+    },
+    {
+      "threshold": 0.84,
+      "f1": 0.4617524339360223
+    },
+    {
+      "threshold": 0.85,
+      "f1": 0.4351984696317551
+    },
+    {
+      "threshold": 0.86,
+      "f1": 0.39303482587064675
+    },
+    {
+      "threshold": 0.87,
+      "f1": 0.3482328482328482
+    },
+    {
+      "threshold": 0.88,
+      "f1": 0.3025027203482046
+    },
+    {
+      "threshold": 0.89,
+      "f1": 0.24356775300171526
+    },
+    {
+      "threshold": 0.9,
+      "f1": 0.17146282973621102
+    }
+  ]
+}

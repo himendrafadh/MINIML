@@ -57,7 +57,7 @@ Instead of using MLflow or another tracking server, the project includes a **cus
   - saves the evaluation plots, SHAP plot, model file and full metrics (`run_metrics.json`) in a timestamped folder: `outputs/run_YYYYMMDD_HHMMSS/`
 - **Dynamic ML Optimization.**
   - calculates `scale_pos_weight = #negatives / #positives` from the training data (or uses balanced class weights for the scikit-learn models)
-  - sweeps decision thresholds from **0.1 to 0.9** on `predict_proba()` output and keeps the one with the **highest F1-Score**; the sweep runs on **5-fold cross-validation predictions of the training set**, so the test set is only used for the final scores (`--cv-folds 0` falls back to the test set)
+  - sweeps decision thresholds from **0.05 to 0.95** on `predict_proba()` output and keeps the one with the **highest F1-Score**; the sweep runs on **5-fold cross-validation predictions of the training set**, so the test set is only used for the final scores (`--cv-folds 0` falls back to the test set)
   - reports F1, Precision, Recall, PR-AUC, ROC-AUC, Accuracy and the baseline accuracy (always predicting the larger class)
   - saves a confusion matrix, ROC curve and precision-recall curve, each marking the chosen threshold
 - **Explainable AI (XAI).** Generates a SHAP summary plot for every run, so you can see which features drive the model's predictions.
@@ -68,6 +68,10 @@ Instead of using MLflow or another tracking server, the project includes a **cus
   - training runs as a background job with live per-step progress and logs
   - a run page with scores, evaluation plots, SHAP, the F1-by-threshold curve and file downloads
   - light and dark themes, keyboard navigation and a mobile layout
+- **Batch & single-row prediction (Inference).** Saves the fitted preprocessing rules as JSON (`preprocessing.json`, schema version 1) alongside every new run so new raw rows go through the exact same transform path as training:
+  - predicts from raw CSV files or a dynamically built single-row form on the **Predict** page (`#/predict`), via REST API, or via `src/predict.py`
+  - validates missing required columns, non-numeric values in numeric columns (reporting exact row numbers), unseen categories (all-zero one-hot or `0.0` frequency with warnings) and unknown columns (ignored with warnings)
+  - marks legacy models trained without `preprocessing.json` as disabled (`"tidak mendukung prediksi, latih ulang"`) instead of guessing column mappings
 - **Containerized.** Ships as a single Docker Compose service with a healthcheck, ready to run with one command.
 
 ---
@@ -159,6 +163,10 @@ flowchart LR
 | `GET` | `/api/runs/{run_id}` | One run: metrics, threshold curve, available files |
 | `GET` | `/api/runs/{run_id}/files/{name}` | A plot, the model or `run_metrics.json` (`?download=true` to save) |
 | `GET` | `/api/experiments_log.csv` | The raw experiment log |
+| `GET` | `/api/predict/models` | List available bundles in `models/` and `outputs/` with expected input schema and legacy support status |
+| `POST` | `/api/predict` | Upload a raw CSV (`bundle_id`, `file`, max 10 MB / 50,000 rows) and return preview scores, warnings and download URL |
+| `POST` | `/api/predict/row` | Score a single JSON row (`{"bundle_id": "...", "row": {...}}`) |
+| `GET` | `/api/predict/{prediction_id}/download` | Download full `predictions.csv` for a scored batch |
 
 Interactive API docs (Swagger UI) are served at `/api/docs`.
 
@@ -181,9 +189,11 @@ Interactive API docs (Swagger UI) are served at `/api/docs`.
 ├── src/
 │   ├── server.py                 # FastAPI: JSON API, background jobs, static files
 │   ├── static/                   # Frontend: index.html, style.css, app.js (vanilla JS)
-│   ├── preprocess.py             # Stage 1: universal validation & preprocessing
-│   ├── models.py                 # Model registry: how to build, save and explain each model
-│   └── train.py                  # Stage 2: model training + DIY experiment logger
+│   ├── preprocess.py             # Stage 1: universal validation & preprocessing (fits + transforms, writes preprocessing.json)
+│   ├── models.py                 # Model registry: build, save, load, uniform predict_proba and SHAP config
+│   ├── tuning.py                 # Random search + early stopping on CV folds of the training split
+│   ├── train.py                  # Stage 2: model training + DIY experiment logger
+│   └── predict.py                # Stage 3: CLI & core inference loader using preprocessing.json
 ├── outputs/
 │   ├── experiments_log.csv       # Central log of every run
 │   └── run_YYYYMMDD_HHMMSS/
@@ -191,6 +201,7 @@ Interactive API docs (Swagger UI) are served at `/api/docs`.
 │       ├── roc_curve.png         # ROC curve with the operating point
 │       ├── pr_curve.png          # Precision-recall curve with the operating point
 │       ├── shap_summary.png      # SHAP summary plot
+│       ├── preprocessing.json    # Fitted preprocessing rules (schema v1)
 │       ├── <model>_model.<ext>   # Trained model (format depends on the model, see the table above)
 │       └── run_metrics.json      # Full metrics + threshold/F1 curve
 ├── Dockerfile
@@ -232,9 +243,40 @@ You can also run each stage directly from the command line:
 python src/preprocess.py --target Churn --input data/raw/dataset.csv --max-categories 50
 python src/train.py --target Churn --model catboost --max-depth 5 --learning-rate 0.05 --n-estimators 150
 python src/train.py --target Churn --model catboost --mode tuned --tune-budget 20 --tune-time 180
+python src/predict.py --model models/telco_churn --input data/raw/new_customers.csv --output predictions.csv
 ```
 
-`--model` accepts `xgboost` (default), `random_forest`, `logistic_regression`, `hist_gradient_boosting`, `lightgbm` and `catboost`. `--mode` is `default` (the fixed `--max-depth`/`--learning-rate`/`--n-estimators`) or `tuned` (random search with cross-validation on the training rows; the fixed values are its starting candidate).
+`--model` in `train.py` accepts `xgboost` (default), `random_forest`, `logistic_regression`, `hist_gradient_boosting`, `lightgbm` and `catboost`. `--mode` is `default` (the fixed `--max-depth`/`--learning-rate`/`--n-estimators`) or `tuned` (random search with cross-validation on the training rows; the fixed values are its starting candidate). Pass `--export-dir models/<dataset>` to export a prediction-ready bundle directly into `models/`.
+
+---
+
+## Prediction & `preprocessing.json`
+
+### How to run inference
+
+1. **Web UI:** open **Predict** (`#/predict`), pick a supported model bundle, then upload a `.csv` (to get probabilities, labels, warnings and a `Download predictions.csv` button) or fill out the **Single row form** built dynamically from `preprocessing.json`.
+2. **CLI:** run `python src/predict.py --model <dir> --input baru.csv --output prediksi.csv` (pass `--model-name <key>` if the folder holds multiple models).
+3. **HTTP API:** call `GET /api/predict/models`, upload a CSV to `POST /api/predict` (then fetch `GET /api/predict/{prediction_id}/download`), or send JSON to `POST /api/predict/row`.
+
+### Format of `preprocessing.json`
+
+Every `preprocess.py` run writes `preprocessing.json` (never pickle), fitted strictly on the 80% training split, alongside `run_metrics.json` in `outputs/run_*/` and in `models/<dataset>/` when applicable:
+
+- `preprocessing_version`: schema version integer (`1`) checked before transforming data.
+- `target`: `{"column", "positive_class", "negative_class", "reason"}`.
+- `expected_columns`: ordered list of required raw input columns (`name`, `type`, `is_code`, `encoding`, `default`).
+- `dropped_columns` & `excluded_columns`: columns dropped automatically (ID-like, constant, correlation leakage) or manually via `--exclude` (ignored if still present in new CSVs).
+- `code_columns`: numeric columns preserved as categorical codes (for example `agent`, `company`).
+- `whitespace_handling`: whitespace stripping, blank-to-NaN rules, and null tokens (`NULL`, `NA`, `?`, etc.).
+- `columns`: per-column fitted rule (`raw_type`, `encoding`, `fill` median/mode from training rows only, ordered `categories` / `encoded_categories` for `one_hot`, `frequencies` map for `frequency`, and `feature_names`).
+- `feature_columns`: exact final column order passed to the model.
+
+### Design Trade-offs & Known Limitations
+
+- **Single-worker in-memory state (`JOBS`, `PREDICTIONS`):** background job tracking and temporary downloadable prediction CSV buffers are kept in-memory (with `threading.Lock`) instead of introducing Redis or an external job queue. The server is designed to run as a single Uvicorn worker (`--workers 1`); multiple workers would not share job status or cached download IDs.
+- **IID tabular split assumption:** preprocessing and evaluation use a stratified 80/20 random split (`train_test_split(..., stratify=y)`), which is appropriate for independent tabular observations (`churn`, `campaign outcome`, `diagnosis`). For strictly time-ordered forecasting problems, sort and split chronologically before uploading or calling the CLI.
+- **Unseen categories under `drop_first` one-hot encoding:** categorical columns up to `--max-categories` drop their first sorted category during training to stay compact. Any unseen category encountered at inference time maps to an all-zero one-hot vector (mathematically equivalent to the dropped reference level) or `0.0` in frequency-encoded columns, and is explicitly surfaced in the `warnings` list of `src/predict.py`, `/api/predict`, and the Predict UI.
+- **Legacy models & upload bounds:** older bundles in `models/telco/`, `models/bank/`, and pre-update `outputs/run_*/` folders have no `preprocessing.json`. They appear disabled in the UI (`"tidak mendukung prediksi, latih ulang"`) and are rejected cleanly by `predict.py` and `/api/predict`; retrain them to enable inference. Scikit-learn `.joblib` models are loaded exclusively from the application's own `models/` and `outputs/` directories. Dataset uploads (`POST /api/dataset`) are capped at 50 MB and batch prediction uploads (`POST /api/predict`) at 10 MB / 50,000 rows.
 
 ### Option C: The analysis notebook
 
@@ -319,7 +361,7 @@ Same 80/20 split per dataset, same preprocessing (one-hot limit 50), scores on t
 | LightGBM | default | 0.863 | 0.814 | 0.908 | 0.937 | 10 |
 | LightGBM | tuned | 0.887 | 0.850 | 0.938 | 0.958 | 123 |
 | CatBoost | default | 0.856 | 0.811 | 0.907 | 0.936 | 18 |
-| CatBoost | tuned | not measured yet | | | | |
+| CatBoost | tuned | 0.886 | 0.847 | 0.936 | 0.957 | 192 |
 
 For reference, the version before frequency encoding and tuning (`country`, `agent` and `company` dropped, default settings) scored F1 0.748 and PR-AUC 0.861 with XGBoost. Part of the gain comes from `country`, which is partly leakage in this dataset: a guest's country is only confirmed at check-in, so many cancelled bookings keep the default `PRT`. The pipeline cannot detect this on its own (`country` carries about 14% of the SHAP importance, less than `deposit_type`), so decide yourself whether to exclude it.
 
@@ -342,13 +384,43 @@ For reference, the version before frequency encoding and tuning (`country`, `age
 
 On Telco, tuning raises PR-AUC and ROC-AUC slightly for most models but F1 barely moves and drops for CatBoost (0.630 to 0.619). With 7,043 rows the default settings are already close to what the data allows.
 
-**Bank Marketing** and **Breast Cancer Wisconsin** have not been measured with the final code yet. To finish the comparison (about 30 minutes), run the benchmark per dataset with the CLI stages, for example:
+**Bank Marketing** (`deposit`, 11,162 rows, baseline 0.526; `duration` excluded)
 
-```bash
-python src/preprocess.py --target deposit --input data/raw/bank.csv --exclude=duration
-python src/train.py --target deposit --model xgboost --mode default
-python src/train.py --target deposit --model xgboost --mode tuned
-```
+| Model | Mode | Accuracy | F1 | PR-AUC | ROC-AUC | Time (s) |
+|---|---|---|---|---|---|---|
+| XGBoost | default | 0.724 | 0.715 | 0.798 | 0.796 | 1.1 |
+| XGBoost | tuned | 0.722 | 0.716 | 0.798 | 0.796 | 32.4 |
+| Random Forest | default | 0.639 | 0.690 | 0.764 | 0.764 | 1.6 |
+| Random Forest | tuned | 0.704 | 0.705 | 0.789 | 0.788 | 24.2 |
+| Logistic Regression | default | 0.652 | 0.686 | 0.759 | 0.758 | 0.3 |
+| Logistic Regression | tuned | 0.663 | 0.684 | 0.760 | 0.758 | 0.5 |
+| HistGradientBoosting | default | 0.706 | 0.716 | 0.792 | 0.794 | 1.8 |
+| HistGradientBoosting | tuned | 0.702 | 0.715 | 0.801 | 0.799 | 39.8 |
+| LightGBM | default | 0.687 | 0.705 | 0.794 | 0.795 | 0.9 |
+| LightGBM | tuned | 0.708 | 0.716 | 0.796 | 0.795 | 17.7 |
+| CatBoost | default | 0.728 | 0.714 | 0.790 | 0.792 | 3.4 |
+| CatBoost | tuned | 0.703 | 0.714 | 0.796 | 0.798 | 121.1 |
+
+On Bank Marketing (without `duration`), tuning helps Random Forest most (+0.025 PR-AUC, +0.015 F1) and brings LightGBM and HistGradientBoosting up slightly in PR-AUC, while F1 among the gradient boosters sits tightly around 0.714–0.716.
+
+**Breast Cancer Wisconsin** (`target`, 569 rows from `sklearn.datasets.load_breast_cancer`, baseline 0.632; `worst perimeter` flagged by the single-feature AUC warning at 0.963)
+
+| Model | Mode | Accuracy | F1 | PR-AUC | ROC-AUC | Time (s) |
+|---|---|---|---|---|---|---|
+| XGBoost | default | 0.947 | 0.959 | 0.996 | 0.993 | 0.9 |
+| XGBoost | tuned | 0.921 | 0.934 | 0.995 | 0.992 | 3.8 |
+| Random Forest | default | 0.921 | 0.936 | 0.996 | 0.993 | 1.8 |
+| Random Forest | tuned | 0.965 | 0.973 | 0.996 | 0.993 | 26.5 |
+| Logistic Regression | default | 0.982 | 0.986 | 0.997 | 0.995 | 0.3 |
+| Logistic Regression | tuned | 0.974 | 0.979 | 0.997 | 0.996 | 0.2 |
+| HistGradientBoosting | default | 0.956 | 0.966 | 0.994 | 0.991 | 1.0 |
+| HistGradientBoosting | tuned | 0.947 | 0.959 | 0.994 | 0.990 | 26.1 |
+| LightGBM | default | 0.930 | 0.943 | 0.993 | 0.989 | 0.5 |
+| LightGBM | tuned | 0.956 | 0.966 | 0.993 | 0.990 | 8.2 |
+| CatBoost | default | 0.956 | 0.966 | 0.997 | 0.994 | 2.1 |
+| CatBoost | tuned | 0.956 | 0.966 | 0.997 | 0.995 | 88.1 |
+
+On this 569-row dataset (114 test rows), a linear model (Logistic Regression) already reaches 0.986 F1 and 0.997 PR-AUC. Even with the conservative `< 10k` search space, tuned XGBoost (0.959 to 0.934 F1), Logistic Regression (0.986 to 0.979) and HistGradientBoosting (0.966 to 0.959) score lower than default on the 114-row test split, while Random Forest and LightGBM improve: with ~450 training rows, CV selection can still pick a candidate and threshold that underperform on a small hold-out sample.
 
 ---
 

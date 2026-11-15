@@ -19,6 +19,7 @@ const I18N = {
     "nav.label": "Main",
     "nav.new": "New run",
     "nav.runs": "Runs",
+    "nav.predict": "Predict",
     "theme.label": "Dark theme",
     "theme.toDark": "Switch to dark theme",
     "theme.toLight": "Switch to light theme",
@@ -254,6 +255,49 @@ const I18N = {
     "files.freq": "Frequency-encoded columns",
     "files.dropped": "Dropped automatically",
     "files.trainTime": "Training time (search, threshold, final fit)",
+
+    "predict.title": "Predict on new data",
+    "predict.lede": "Pick a trained model bundle that includes saved preprocessing rules, then upload a CSV or score a single row.",
+    "predict.loading": "Loading model registry...",
+    "predict.emptyTitle": "No trained models available",
+    "predict.emptyBody": "Train a model first so its preprocessing rules and weights can be used for prediction.",
+    "predict.emptyCta": "Go to New run",
+    "predict.modelLabel": "Trained model",
+    "predict.groupModels": "Saved datasets (models/)",
+    "predict.groupRuns": "Training runs (outputs/)",
+    "predict.unsupportedShort": "does not support prediction, train again",
+    "predict.noSupportedNotice": "Only legacy models without preprocessing.json were found. Train a new run to enable predictions.",
+    "predict.legacyHeading": "Older models without preprocessing rules (disabled)",
+    "predict.legacyExplain": "Legacy models do not save fitted imputation or encoding rules, so they cannot predict safely. Train again to enable them.",
+    "predict.metaTarget": "Target: {target}",
+    "predict.metaThreshold": "Threshold: {v}",
+    "predict.metaFeatures": "Input columns: {n}",
+    "predict.metaPositive": "Positive class: {pos}",
+    "predict.tabCsv": "Upload CSV",
+    "predict.tabRow": "Single row form",
+    "predict.csvPick": "Choose a CSV file",
+    "predict.csvHint": "Comma, semicolon or tab delimited, up to {mb} MB and {rows} rows. Same preprocessing as training is applied automatically.",
+    "predict.csvSelected": "Selected file: {name} ({size})",
+    "predict.runBtn": "Run prediction",
+    "predict.running": "Predicting...",
+    "predict.warningsHeading": "Warnings ({n})",
+    "predict.resultsHeading": "Prediction results",
+    "predict.downloadCsv": "Download predictions.csv",
+    "predict.totalRows": "Rows scored",
+    "predict.positivePreds": "Predicted {pos}",
+    "predict.usedThreshold": "Threshold used",
+    "predict.previewNote": "Showing the first {shown} of {total} rows. Download predictions.csv for all rows.",
+    "predict.colRow": "Row",
+    "predict.colProb": "Probability ({pos})",
+    "predict.colLabel": "Predicted label",
+    "predict.rowIntro": "Generated from preprocessing.json ({n} expected raw columns). Leave a field blank to apply the training median or mode.",
+    "predict.rowSubmit": "Predict row",
+    "predict.rowReset": "Reset defaults",
+    "predict.typeNumeric": "number",
+    "predict.typeCode": "code",
+    "predict.typeCat": "category",
+    "predict.singleResult": "Predicted label: {label}",
+    "predict.singleProb": "Positive-class probability: {prob} (threshold {th})",
   },
   id: {
     "doc.title": "Mini-AutoML",
@@ -261,6 +305,7 @@ const I18N = {
     "nav.label": "Utama",
     "nav.new": "Run baru",
     "nav.runs": "Riwayat",
+    "nav.predict": "Prediksi",
     "theme.label": "Tema gelap",
     "theme.toDark": "Ganti ke tema gelap",
     "theme.toLight": "Ganti ke tema terang",
@@ -496,6 +541,49 @@ const I18N = {
     "files.freq": "Kolom dengan frequency encoding",
     "files.dropped": "Dibuang otomatis",
     "files.trainTime": "Waktu training (pencarian, threshold, fit akhir)",
+
+    "predict.title": "Prediksi data baru",
+    "predict.lede": "Pilih model terlatih yang memiliki aturan preprocessing tersimpan, lalu unggah CSV atau isi satu baris.",
+    "predict.loading": "Memuat daftar model...",
+    "predict.emptyTitle": "Belum ada model terlatih",
+    "predict.emptyBody": "Latih model terlebih dahulu agar aturan preprocessing dan bobotnya bisa dipakai untuk prediksi.",
+    "predict.emptyCta": "Ke Run baru",
+    "predict.modelLabel": "Model terlatih",
+    "predict.groupModels": "Dataset tersimpan (models/)",
+    "predict.groupRuns": "Riwayat run (outputs/)",
+    "predict.unsupportedShort": "tidak mendukung prediksi, latih ulang",
+    "predict.noSupportedNotice": "Hanya model lama tanpa preprocessing.json yang ditemukan. Latih ulang model untuk mengaktifkan prediksi.",
+    "predict.legacyHeading": "Model lama tanpa aturan preprocessing (nonaktif)",
+    "predict.legacyExplain": "Model lama tidak menyimpan nilai imputasi dan kategori hasil fit, sehingga tidak mendukung prediksi. Latih ulang untuk memakainya.",
+    "predict.metaTarget": "Target: {target}",
+    "predict.metaThreshold": "Threshold: {v}",
+    "predict.metaFeatures": "Kolom input: {n}",
+    "predict.metaPositive": "Kelas positif: {pos}",
+    "predict.tabCsv": "Unggah CSV",
+    "predict.tabRow": "Form satu baris",
+    "predict.csvPick": "Pilih file CSV",
+    "predict.csvHint": "Pemisah koma, titik koma, atau tab, maksimal {mb} MB dan {rows} baris. Preprocessing yang sama dengan training diterapkan otomatis.",
+    "predict.csvSelected": "File dipilih: {name} ({size})",
+    "predict.runBtn": "Jalankan prediksi",
+    "predict.running": "Memprediksi...",
+    "predict.warningsHeading": "Peringatan ({n})",
+    "predict.resultsHeading": "Hasil prediksi",
+    "predict.downloadCsv": "Download predictions.csv",
+    "predict.totalRows": "Baris diprediksi",
+    "predict.positivePreds": "Prediksi {pos}",
+    "predict.usedThreshold": "Threshold dipakai",
+    "predict.previewNote": "Menampilkan {shown} dari {total} baris pertama. Klik Download predictions.csv untuk seluruh baris.",
+    "predict.colRow": "Baris",
+    "predict.colProb": "Probabilitas ({pos})",
+    "predict.colLabel": "Label prediksi",
+    "predict.rowIntro": "Dibuat dari preprocessing.json ({n} kolom mentah). Biarkan kosong untuk memakai median atau modus dari data latih.",
+    "predict.rowSubmit": "Prediksi baris ini",
+    "predict.rowReset": "Reset nilai default",
+    "predict.typeNumeric": "angka",
+    "predict.typeCode": "kode",
+    "predict.typeCat": "kategori",
+    "predict.singleResult": "Label prediksi: {label}",
+    "predict.singleProb": "Probabilitas kelas positif: {prob} (threshold {th})",
   },
 };
 
@@ -656,6 +744,7 @@ const routes = [
   [/^#\/compare\/(run_\d{8}_\d{6}(?:,run_\d{8}_\d{6})*)$/, (ids) => renderCompare(ids.split(","))],
   [/^#\/runs\/(run_\d{8}_\d{6})$/, (id) => renderRun(id)],
   [/^#\/runs\/?$/, () => renderRuns()],
+  [/^#\/predict\/?$/, () => renderPredict()],
   [/^#\/new\/?$/, () => renderNew()],
 ];
 
@@ -663,7 +752,13 @@ function router() {
   stopPolling();
   clearJobView();
   const hash = location.hash || "#/new";
-  const section = hash.startsWith("#/runs") || hash.startsWith("#/compare") ? "runs" : hash.startsWith("#/new") ? "new" : "";
+  const section = hash.startsWith("#/runs") || hash.startsWith("#/compare")
+    ? "runs"
+    : hash.startsWith("#/predict")
+      ? "predict"
+      : hash.startsWith("#/new")
+        ? "new"
+        : "";
   document.querySelectorAll("[data-nav]").forEach((link) => {
     if (link.dataset.nav === section) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -1696,13 +1791,17 @@ async function renderRun(runId) {
       retrainWithout(run, [...warned.keys()], view.querySelector(".warn-status")));
   }
 
-  const tabs = [...view.querySelectorAll('[role="tab"]')];
+  wireTabs(view);
+}
+
+function wireTabs(container) {
+  const tabs = [...container.querySelectorAll('[role="tab"]')];
   function select(tab) {
     tabs.forEach((tb) => {
       const on = tb === tab;
       tb.setAttribute("aria-selected", String(on));
       tb.tabIndex = on ? 0 : -1;
-      view.querySelector(`#${tb.getAttribute("aria-controls")}`).hidden = !on;
+      container.querySelector(`#${tb.getAttribute("aria-controls")}`).hidden = !on;
     });
     tab.focus();
   }
@@ -1715,6 +1814,292 @@ async function renderRun(runId) {
       select(tabs[(moves[e.key] + tabs.length) % tabs.length]);
     });
   });
+}
+
+/* ------------------------------------------------------------------ #/predict */
+
+async function renderPredict() {
+  setTitle(t("nav.predict"));
+  renderLoading(t("predict.loading"));
+  let data;
+  try {
+    data = await api("/api/predict/models");
+  } catch (error) {
+    return renderError(t("predict.title"), error, renderPredict);
+  }
+
+  const bundles = data.bundles || [];
+  const limits = data.limits || { max_file_bytes: 10 * 1024 * 1024, max_rows: 50000 };
+  if (!bundles.length) {
+    return render(`
+      <div class="empty">
+        <h1>${esc(t("predict.emptyTitle"))}</h1>
+        <p>${esc(t("predict.emptyBody"))}</p>
+        <a class="btn btn-primary" href="#/new">${esc(t("predict.emptyCta"))}</a>
+      </div>`);
+  }
+
+  const supported = bundles.filter((b) => b.supported);
+  const legacy = bundles.filter((b) => !b.supported);
+  let selectedId = supported[0]?.id || bundles[0].id;
+  let chosenFile = null;
+
+  const modelBundles = bundles.filter((b) => b.source === "models");
+  const runBundles = bundles.filter((b) => b.source === "outputs");
+  const formatOption = (b) => {
+    const f1 = b.metrics?.f1 != null ? `, F1 ${num(b.metrics.f1)}` : "";
+    const status = b.supported ? "" : ` (${t("predict.unsupportedShort")})`;
+    const label = `${b.dataset} / ${b.model_label}${f1}${status}`;
+    return `<option value="${esc(b.id)}" ${b.id === selectedId ? "selected" : ""} ${b.supported ? "" : "disabled"}>${esc(label)}</option>`;
+  };
+
+  render(`
+    <header class="page-head">
+      <h1>${esc(t("predict.title"))}</h1>
+      <p class="lede">${esc(t("predict.lede"))}</p>
+    </header>
+
+    <section class="predict-picker">
+      <label for="predict-bundle"><strong>${esc(t("predict.modelLabel"))}</strong></label>
+      <select id="predict-bundle" class="select-control">
+        ${modelBundles.length ? `<optgroup label="${esc(t("predict.groupModels"))}">${modelBundles.map(formatOption).join("")}</optgroup>` : ""}
+        ${runBundles.length ? `<optgroup label="${esc(t("predict.groupRuns"))}">${runBundles.map(formatOption).join("")}</optgroup>` : ""}
+      </select>
+      <div id="predict-meta" class="bundle-meta"></div>
+      ${legacy.length ? `
+        <details class="legacy-box">
+          <summary>${esc(t("predict.legacyHeading"))} (${legacy.length})</summary>
+          <p>${esc(t("predict.legacyExplain"))}</p>
+          <ul>
+            ${legacy.slice(0, 12).map((b) => `<li><code>${esc(b.dataset)}</code> / ${esc(b.model_label)} <span class="legacy-pill">${esc(b.reason || t("predict.unsupportedShort"))}</span></li>`).join("")}
+          </ul>
+        </details>` : ""}
+    </section>
+
+    <div id="predict-workspace"></div>`);
+
+  const bundleSelect = view.querySelector("#predict-bundle");
+  const metaBox = view.querySelector("#predict-meta");
+  const workspace = view.querySelector("#predict-workspace");
+
+  function currentBundle() {
+    return bundles.find((b) => b.id === selectedId) || null;
+  }
+
+  function renderWorkspace() {
+    const bundle = currentBundle();
+    if (!bundle || !bundle.supported) {
+      metaBox.innerHTML = `<span>${esc(t("predict.noSupportedNotice"))}</span>`;
+      workspace.innerHTML = `
+        <div class="alert" role="alert">
+          <p><strong>${esc(t("predict.unsupportedShort"))}</strong></p>
+          <p>${esc(t("predict.noSupportedNotice"))}</p>
+        </div>`;
+      return;
+    }
+
+    const fields = bundle.expected_columns || [];
+    metaBox.innerHTML = [
+      `<span><strong>${esc(bundle.model_label)}</strong></span>`,
+      bundle.target ? `<span>${esc(t("predict.metaTarget", { target: bundle.target }))}</span>` : "",
+      bundle.positive_class ? `<span>${esc(t("predict.metaPositive", { pos: bundle.positive_class }))}</span>` : "",
+      bundle.threshold != null ? `<span>${esc(t("predict.metaThreshold", { v: Number(bundle.threshold).toFixed(2) }))}</span>` : "",
+      `<span>${esc(t("predict.metaFeatures", { n: fields.length }))}</span>`,
+    ].filter(Boolean).join("");
+
+    const maxMb = Math.round((limits.max_file_bytes || 10 * 1024 * 1024) / (1024 * 1024));
+    const maxRows = (limits.max_rows || 50000).toLocaleString(locale());
+    const typeLabel = (f) => f.type === "numeric" ? t("predict.typeNumeric") : f.is_code ? t("predict.typeCode") : t("predict.typeCat");
+
+    workspace.innerHTML = `
+      <div class="tabs" role="tablist" aria-label="${esc(t("predict.title"))}">
+        <button class="tab" type="button" role="tab" id="tab-predict-csv" aria-controls="panel-predict-csv" aria-selected="true" tabindex="0">${esc(t("predict.tabCsv"))}</button>
+        <button class="tab" type="button" role="tab" id="tab-predict-row" aria-controls="panel-predict-row" aria-selected="false" tabindex="-1">${esc(t("predict.tabRow"))}</button>
+      </div>
+
+      <section class="tabpanel" role="tabpanel" id="panel-predict-csv" aria-labelledby="tab-predict-csv" tabindex="0">
+        <form id="predict-csv-form">
+          <div class="dropzone predict-drop" id="predict-dropzone">
+            <input type="file" id="predict-file" accept=".csv,.tsv,.txt" hidden>
+            <p><button type="button" class="btn btn-secondary" id="predict-pick">${esc(t("predict.csvPick"))}</button></p>
+            <p class="dropzone-hint">${esc(t("predict.csvHint", { mb: maxMb, rows: maxRows }))}</p>
+            <p class="dropzone-hint" id="predict-file-name"></p>
+          </div>
+          <div class="actionbar">
+            <button type="submit" class="btn btn-primary" id="predict-submit" disabled>${esc(t("predict.runBtn"))}</button>
+          </div>
+        </form>
+        <div id="predict-csv-error"></div>
+        <div id="predict-csv-output" class="predict-results"></div>
+      </section>
+
+      <section class="tabpanel" role="tabpanel" id="panel-predict-row" aria-labelledby="tab-predict-row" tabindex="0" hidden>
+        <p class="compare-hint">${esc(t("predict.rowIntro", { n: fields.length }))}</p>
+        <form id="predict-row-form">
+          <div class="row-form-grid">
+            ${fields.map((f, idx) => {
+              const fid = `rf-${idx}`;
+              const dlId = `dl-${idx}`;
+              const hasList = Array.isArray(f.options) && f.options.length > 0;
+              const defVal = f.default !== null && f.default !== undefined ? String(f.default) : "";
+              return `
+                <div class="row-field">
+                  <label for="${fid}">
+                    <span>${esc(f.name)}</span>
+                    <span class="type-tag">${esc(typeLabel(f))}</span>
+                  </label>
+                  <input id="${fid}" name="${esc(f.name)}" type="text"
+                         ${f.type === "numeric" ? 'inputmode="decimal"' : ""}
+                         ${hasList ? `list="${dlId}"` : ""}
+                         value="${esc(defVal)}" data-default="${esc(defVal)}"
+                         placeholder="${esc(defVal)}">
+                  ${hasList ? `<datalist id="${dlId}">${f.options.map((o) => `<option value="${esc(o)}"></option>`).join("")}</datalist>` : ""}
+                </div>`;
+            }).join("")}
+          </div>
+          <div class="actionbar">
+            <button type="submit" class="btn btn-primary" id="predict-row-submit">${esc(t("predict.rowSubmit"))}</button>
+            <button type="button" class="btn btn-secondary" id="predict-row-reset">${esc(t("predict.rowReset"))}</button>
+          </div>
+        </form>
+        <div id="predict-row-output"></div>
+      </section>`;
+
+    wireTabs(workspace);
+
+    // Wire CSV upload tab
+    const fileInput = workspace.querySelector("#predict-file");
+    const pickBtn = workspace.querySelector("#predict-pick");
+    const fileLabel = workspace.querySelector("#predict-file-name");
+    const submitBtn = workspace.querySelector("#predict-submit");
+    const dropzone = workspace.querySelector("#predict-dropzone");
+    const csvErr = workspace.querySelector("#predict-csv-error");
+    const csvOut = workspace.querySelector("#predict-csv-output");
+
+    function setFile(file) {
+      chosenFile = file || null;
+      csvErr.innerHTML = "";
+      if (chosenFile) {
+        fileLabel.textContent = t("predict.csvSelected", { name: chosenFile.name, size: bytes(chosenFile.size) });
+        submitBtn.disabled = false;
+      } else {
+        fileLabel.textContent = "";
+        submitBtn.disabled = true;
+      }
+    }
+    if (chosenFile) setFile(chosenFile);
+
+    pickBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => setFile(fileInput.files?.[0]));
+    ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("is-dragover"); }));
+    ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("is-dragover"); }));
+    dropzone.addEventListener("drop", (e) => setFile(e.dataTransfer?.files?.[0]));
+
+    workspace.querySelector("#predict-csv-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!chosenFile) return;
+      csvErr.innerHTML = "";
+      csvOut.innerHTML = "";
+      submitBtn.disabled = true;
+      const origText = submitBtn.textContent;
+      submitBtn.textContent = t("predict.running");
+      try {
+        const fd = new FormData();
+        fd.append("bundle_id", bundle.id);
+        fd.append("file", chosenFile);
+        const res = await fetch("/api/predict", { method: "POST", body: fd });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(payload.detail || `${res.status} ${res.statusText}`);
+
+        const warnHtml = payload.warnings?.length ? `
+          <div class="warn-box" role="status">
+            <p><strong>${esc(t("predict.warningsHeading", { n: payload.warnings.length }))}</strong></p>
+            <ul>${payload.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+          </div>` : "";
+        const moreNote = payload.n_rows > payload.preview_limit
+          ? `<p class="compare-hint">${esc(t("predict.previewNote", { shown: payload.preview_limit, total: payload.n_rows }))}</p>`
+          : "";
+
+        csvOut.innerHTML = `
+          ${warnHtml}
+          <div class="result-head">
+            <h2>${esc(t("predict.resultsHeading"))}</h2>
+            <a class="btn btn-primary" href="${esc(payload.download_url)}" download="predictions.csv">${esc(t("predict.downloadCsv"))}</a>
+          </div>
+          <dl class="scores predict-scores">
+            <div class="score"><dt>${esc(t("predict.totalRows"))}</dt><dd>${esc(payload.n_rows.toLocaleString(locale()))}</dd></div>
+            <div class="score"><dt>${esc(t("predict.positivePreds", { pos: payload.positive_class }))}</dt><dd>${esc(payload.positive_count.toLocaleString(locale()))} (${esc(pct(payload.positive_count, payload.n_rows))})</dd></div>
+            <div class="score"><dt>${esc(t("predict.usedThreshold"))}</dt><dd>${esc(Number(payload.threshold).toFixed(2))}</dd></div>
+          </dl>
+          ${moreNote}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">${esc(t("predict.colRow"))}</th>
+                  <th scope="col">${esc(t("predict.colProb", { pos: payload.positive_class }))}</th>
+                  <th scope="col">${esc(t("predict.colLabel"))}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${payload.rows.map((r) => `
+                  <tr>
+                    <td class="num">${esc(r.row)}</td>
+                    <td class="num">${esc((r.probability * 100).toFixed(2))}%</td>
+                    <td><strong>${esc(r.predicted_label)}</strong></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } catch (err) {
+        csvErr.innerHTML = `<div class="alert" role="alert"><p><strong>${esc(err.message)}</strong></p></div>`;
+      } finally {
+        submitBtn.disabled = !chosenFile;
+        submitBtn.textContent = origText;
+      }
+    });
+
+    // Wire single-row form tab
+    const rowForm = workspace.querySelector("#predict-row-form");
+    const rowOut = workspace.querySelector("#predict-row-output");
+    const rowSubmit = workspace.querySelector("#predict-row-submit");
+    workspace.querySelector("#predict-row-reset").addEventListener("click", () => {
+      rowForm.querySelectorAll("input[name]").forEach((inp) => { inp.value = inp.dataset.default || ""; });
+      rowOut.innerHTML = "";
+    });
+    rowForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      rowOut.innerHTML = "";
+      rowSubmit.disabled = true;
+      const row = {};
+      rowForm.querySelectorAll("input[name]").forEach((inp) => { row[inp.name] = inp.value; });
+      try {
+        const res = await api("/api/predict/row", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bundle_id: bundle.id, row }),
+        });
+        const warnHtml = res.warnings?.length ? `
+          <ul>${res.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : "";
+        rowOut.innerHTML = `
+          <div class="predict-single-result" role="status">
+            <p class="big-pred">${esc(t("predict.singleResult", { label: res.predicted_label }))}</p>
+            <p>${esc(t("predict.singleProb", { prob: `${(res.probability * 100).toFixed(2)}%`, th: Number(res.threshold).toFixed(2) }))}</p>
+            ${warnHtml}
+          </div>`;
+      } catch (err) {
+        rowOut.innerHTML = `<div class="alert" role="alert"><p><strong>${esc(err.message)}</strong></p></div>`;
+      } finally {
+        rowSubmit.disabled = false;
+      }
+    });
+  }
+
+  bundleSelect.addEventListener("change", () => {
+    selectedId = bundleSelect.value;
+    renderWorkspace();
+  });
+  renderWorkspace();
 }
 
 /* ------------------------------------------------------------------ shell: theme, language, boot */

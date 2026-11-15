@@ -18,11 +18,20 @@ is actually built or saved.
 
 from __future__ import annotations
 
+import json
 import random
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+import numpy as np
+
+APP_ROOT = Path(__file__).resolve().parent.parent
+TRUSTED_MODEL_ROOTS: tuple[Path, ...] = (
+    (APP_ROOT / "models").resolve(),
+    (APP_ROOT / "outputs").resolve(),
+)
+LEGACY_UNSUPPORTED_MESSAGE = "tidak mendukung prediksi, latih ulang"
 SHARED_PARAMS = ("max_depth", "learning_rate", "n_estimators", "scale_pos_weight")
 
 # Early stopping (tuned mode): grow up to ES_MAX_TREES and stop after ES_ROUNDS rounds
@@ -40,6 +49,7 @@ class ModelSpec:
     uses: tuple[str, ...]                 # which SHARED_PARAMS this model really uses
     build: Callable[[dict, float, int], Any]   # (hyperparams, scale_pos_weight, seed) -> estimator
     save: Callable[[Any, Path], None]
+    load: Callable[[Path], Any]
     shap_max_rows: int | None = None      # cap on SHAP rows for slow explainers
     # Tree models with very deep trees (Random Forest): exact TreeSHAP took 8 min for 300 rows
     # on a deep forest, so these use SHAP's fast approximation (Saabas attributions).
@@ -257,32 +267,76 @@ def _save_catboost(model, path: Path) -> None:
     model.save_model(str(path), format="cbm")
 
 
+# --------------------------------------------------------------------------- #
+# Loaders and uniform inference helpers.
+# SECURITY NOTE: joblib files are pickle-based and can execute arbitrary code
+# on load. _load_joblib restricts loading to files inside trusted app dirs
+# (models/ and outputs/) and must never load user-uploaded .joblib files.
+# --------------------------------------------------------------------------- #
+def _is_under_trusted_root(path: Path, allowed_roots: tuple[Path, ...]) -> bool:
+    resolved = path.resolve()
+    return any(resolved == root or resolved.is_relative_to(root.resolve()) for root in allowed_roots)
+
+
+def _load_xgboost(path: Path) -> Any:
+    from xgboost import XGBClassifier
+
+    model = XGBClassifier()
+    model.load_model(str(path))
+    return model
+
+
+def _load_joblib(path: Path, allowed_roots: tuple[Path, ...] = TRUSTED_MODEL_ROOTS) -> Any:
+    import joblib
+
+    resolved = Path(path).resolve()
+    if not _is_under_trusted_root(resolved, allowed_roots):
+        raise PermissionError(
+            f"Refusing to load joblib model outside trusted directories: {resolved}"
+        )
+    return joblib.load(resolved)
+
+
+def _load_lightgbm(path: Path) -> Any:
+    import lightgbm as lgb
+
+    return lgb.Booster(model_file=str(path))
+
+
+def _load_catboost(path: Path) -> Any:
+    from catboost import CatBoostClassifier
+
+    model = CatBoostClassifier()
+    model.load_model(str(path), format="cbm")
+    return model
+
+
 MODELS: dict[str, ModelSpec] = {
     spec.key: spec
     for spec in [
         ModelSpec("xgboost", "XGBoost", "xgboost_model.json", "tree",
                   ("max_depth", "learning_rate", "n_estimators", "scale_pos_weight"),
-                  _build_xgboost, _save_xgboost,
+                  _build_xgboost, _save_xgboost, _load_xgboost,
                   sample=_sample_xgboost, early_stop=_es_xgboost),
         ModelSpec("random_forest", "Random Forest", "random_forest_model.joblib", "tree",
                   ("max_depth", "n_estimators"),
-                  _build_random_forest, _save_joblib,
+                  _build_random_forest, _save_joblib, _load_joblib,
                   sample=_sample_random_forest, shap_approximate=True),
         ModelSpec("logistic_regression", "Logistic Regression", "logistic_regression_model.joblib", "linear",
                   (),
-                  _build_logistic_regression, _save_joblib,
+                  _build_logistic_regression, _save_joblib, _load_joblib,
                   sample=_sample_logistic_regression),
         ModelSpec("hist_gradient_boosting", "HistGradientBoosting", "hist_gradient_boosting_model.joblib",
                   "permutation", ("max_depth", "learning_rate", "n_estimators"),
-                  _build_hist_gradient_boosting, _save_joblib, shap_max_rows=300,
+                  _build_hist_gradient_boosting, _save_joblib, _load_joblib, shap_max_rows=300,
                   sample=_sample_hist_gradient_boosting, early_stop=_es_hist_gradient_boosting),
         ModelSpec("lightgbm", "LightGBM", "lightgbm_model.txt", "tree",
                   ("max_depth", "learning_rate", "n_estimators", "scale_pos_weight"),
-                  _build_lightgbm, _save_lightgbm,
+                  _build_lightgbm, _save_lightgbm, _load_lightgbm,
                   sample=_sample_lightgbm, early_stop=_es_lightgbm),
         ModelSpec("catboost", "CatBoost", "catboost_model.cbm", "tree",
                   ("max_depth", "learning_rate", "n_estimators", "scale_pos_weight"),
-                  _build_catboost, _save_catboost,
+                  _build_catboost, _save_catboost, _load_catboost,
                   sample=_sample_catboost, early_stop=_es_catboost),
     ]
 }
@@ -296,3 +350,48 @@ def get_model(key: str) -> ModelSpec:
         return MODELS[key]
     except KeyError:
         raise ValueError(f"unknown model '{key}'; choose one of: {', '.join(MODELS)}") from None
+
+
+def check_prediction_support(model_dir: Path) -> tuple[bool, str]:
+    """Return (supported, reason). Legacy bundles without preprocessing.json cannot predict."""
+    spec_path = Path(model_dir) / "preprocessing.json"
+    if not spec_path.is_file():
+        return False, LEGACY_UNSUPPORTED_MESSAGE
+    try:
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False, LEGACY_UNSUPPORTED_MESSAGE
+    if spec.get("preprocessing_version") != 1 or not isinstance(spec.get("feature_columns"), list):
+        return False, LEGACY_UNSUPPORTED_MESSAGE
+    return True, ""
+
+
+def load_model(spec: ModelSpec, model_path: Path, allowed_roots: tuple[Path, ...] = TRUSTED_MODEL_ROOTS) -> Any:
+    """Load a persisted model artifact using its ModelSpec loader."""
+    path = Path(model_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Model file not found: {path}")
+    if spec.load is _load_joblib:
+        return _load_joblib(path, allowed_roots=allowed_roots)
+    return spec.load(path)
+
+
+def predict_proba(model: Any, X: Any) -> np.ndarray:
+    """Uniform positive-class probability vector (1D float64 array) across all 6 model types."""
+    if hasattr(model, "predict_proba"):
+        probs = np.asarray(model.predict_proba(X), dtype=np.float64)
+        return probs[:, 1] if probs.ndim == 2 else probs.ravel()
+    # LightGBM Booster loaded from lightgbm_model.txt exposes .predict() returning class-1 probabilities.
+    return np.asarray(model.predict(X), dtype=np.float64).ravel()
+
+
+def expected_n_features(model: Any) -> int | None:
+    """Return the feature count expected by a loaded model when inspectable."""
+    n_in = getattr(model, "n_features_in_", None)
+    if n_in is not None and int(n_in) > 0:
+        return int(n_in)
+    if hasattr(model, "num_feature"):
+        return int(model.num_feature())
+    if hasattr(model, "feature_names_") and model.feature_names_:
+        return len(model.feature_names_)
+    return None

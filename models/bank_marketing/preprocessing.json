@@ -1,0 +1,546 @@
+{
+  "preprocessing_version": 1,
+  "created_at": "2026-11-15T02:17:52+00:00",
+  "fitted_on": "training split only",
+  "target": {
+    "column": "deposit",
+    "positive_class": "yes",
+    "negative_class": "no",
+    "reason": "recognised yes/true/1-style label"
+  },
+  "expected_columns": [
+    {
+      "name": "age",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 39.0
+    },
+    {
+      "name": "job",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "management"
+    },
+    {
+      "name": "marital",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "married"
+    },
+    {
+      "name": "education",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "secondary"
+    },
+    {
+      "name": "default",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "no"
+    },
+    {
+      "name": "balance",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 552.0
+    },
+    {
+      "name": "housing",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "no"
+    },
+    {
+      "name": "loan",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "no"
+    },
+    {
+      "name": "contact",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "cellular"
+    },
+    {
+      "name": "day",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 15.0
+    },
+    {
+      "name": "month",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "may"
+    },
+    {
+      "name": "campaign",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 2.0
+    },
+    {
+      "name": "pdays",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": -1.0
+    },
+    {
+      "name": "previous",
+      "type": "numeric",
+      "is_code": false,
+      "encoding": "numeric",
+      "default": 0.0
+    },
+    {
+      "name": "poutcome",
+      "type": "categorical",
+      "is_code": false,
+      "encoding": "one_hot",
+      "default": "unknown"
+    }
+  ],
+  "dropped_columns": {},
+  "excluded_columns": [
+    "duration"
+  ],
+  "code_columns": [],
+  "whitespace_handling": {
+    "strip_whitespace": true,
+    "blank_to_nan": true,
+    "null_tokens": [
+      "#n/a",
+      "<na>",
+      "?",
+      "n/a",
+      "na",
+      "nan",
+      "none",
+      "null"
+    ]
+  },
+  "columns": {
+    "age": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 39.0,
+      "feature_names": [
+        "age"
+      ],
+      "why": "numeric column"
+    },
+    "job": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "management",
+      "feature_names": [
+        "job_blue-collar",
+        "job_entrepreneur",
+        "job_housemaid",
+        "job_management",
+        "job_retired",
+        "job_self-employed",
+        "job_services",
+        "job_student",
+        "job_technician",
+        "job_unemployed",
+        "job_unknown"
+      ],
+      "why": "text categories",
+      "categories": [
+        "admin.",
+        "blue-collar",
+        "entrepreneur",
+        "housemaid",
+        "management",
+        "retired",
+        "self-employed",
+        "services",
+        "student",
+        "technician",
+        "unemployed",
+        "unknown"
+      ],
+      "encoded_categories": [
+        "blue-collar",
+        "entrepreneur",
+        "housemaid",
+        "management",
+        "retired",
+        "self-employed",
+        "services",
+        "student",
+        "technician",
+        "unemployed",
+        "unknown"
+      ],
+      "n_categories": 12
+    },
+    "marital": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "married",
+      "feature_names": [
+        "marital_married",
+        "marital_single"
+      ],
+      "why": "text categories",
+      "categories": [
+        "divorced",
+        "married",
+        "single"
+      ],
+      "encoded_categories": [
+        "married",
+        "single"
+      ],
+      "n_categories": 3
+    },
+    "education": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "secondary",
+      "feature_names": [
+        "education_secondary",
+        "education_tertiary",
+        "education_unknown"
+      ],
+      "why": "text categories",
+      "categories": [
+        "primary",
+        "secondary",
+        "tertiary",
+        "unknown"
+      ],
+      "encoded_categories": [
+        "secondary",
+        "tertiary",
+        "unknown"
+      ],
+      "n_categories": 4
+    },
+    "default": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "no",
+      "feature_names": [
+        "default_yes"
+      ],
+      "why": "text categories",
+      "categories": [
+        "no",
+        "yes"
+      ],
+      "encoded_categories": [
+        "yes"
+      ],
+      "n_categories": 2
+    },
+    "balance": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 552.0,
+      "feature_names": [
+        "balance"
+      ],
+      "why": "numeric column"
+    },
+    "housing": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "no",
+      "feature_names": [
+        "housing_yes"
+      ],
+      "why": "text categories",
+      "categories": [
+        "no",
+        "yes"
+      ],
+      "encoded_categories": [
+        "yes"
+      ],
+      "n_categories": 2
+    },
+    "loan": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "no",
+      "feature_names": [
+        "loan_yes"
+      ],
+      "why": "text categories",
+      "categories": [
+        "no",
+        "yes"
+      ],
+      "encoded_categories": [
+        "yes"
+      ],
+      "n_categories": 2
+    },
+    "contact": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "cellular",
+      "feature_names": [
+        "contact_telephone",
+        "contact_unknown"
+      ],
+      "why": "text categories",
+      "categories": [
+        "cellular",
+        "telephone",
+        "unknown"
+      ],
+      "encoded_categories": [
+        "telephone",
+        "unknown"
+      ],
+      "n_categories": 3
+    },
+    "day": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 15.0,
+      "feature_names": [
+        "day"
+      ],
+      "why": "numeric column"
+    },
+    "month": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "may",
+      "feature_names": [
+        "month_aug",
+        "month_dec",
+        "month_feb",
+        "month_jan",
+        "month_jul",
+        "month_jun",
+        "month_mar",
+        "month_may",
+        "month_nov",
+        "month_oct",
+        "month_sep"
+      ],
+      "why": "text categories",
+      "categories": [
+        "apr",
+        "aug",
+        "dec",
+        "feb",
+        "jan",
+        "jul",
+        "jun",
+        "mar",
+        "may",
+        "nov",
+        "oct",
+        "sep"
+      ],
+      "encoded_categories": [
+        "aug",
+        "dec",
+        "feb",
+        "jan",
+        "jul",
+        "jun",
+        "mar",
+        "may",
+        "nov",
+        "oct",
+        "sep"
+      ],
+      "n_categories": 12
+    },
+    "campaign": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 2.0,
+      "feature_names": [
+        "campaign"
+      ],
+      "why": "numeric column"
+    },
+    "pdays": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": -1.0,
+      "feature_names": [
+        "pdays"
+      ],
+      "why": "numeric column"
+    },
+    "previous": {
+      "raw_type": "numeric",
+      "encoding": "numeric",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": 0.0,
+      "feature_names": [
+        "previous"
+      ],
+      "why": "numeric column"
+    },
+    "poutcome": {
+      "raw_type": "categorical",
+      "encoding": "one_hot",
+      "is_code": false,
+      "tokens_are_missing": false,
+      "fill": "unknown",
+      "feature_names": [
+        "poutcome_other",
+        "poutcome_success",
+        "poutcome_unknown"
+      ],
+      "why": "text categories",
+      "categories": [
+        "failure",
+        "other",
+        "success",
+        "unknown"
+      ],
+      "encoded_categories": [
+        "other",
+        "success",
+        "unknown"
+      ],
+      "n_categories": 4
+    }
+  },
+  "feature_columns": [
+    "age",
+    "job_blue-collar",
+    "job_entrepreneur",
+    "job_housemaid",
+    "job_management",
+    "job_retired",
+    "job_self-employed",
+    "job_services",
+    "job_student",
+    "job_technician",
+    "job_unemployed",
+    "job_unknown",
+    "marital_married",
+    "marital_single",
+    "education_secondary",
+    "education_tertiary",
+    "education_unknown",
+    "default_yes",
+    "balance",
+    "housing_yes",
+    "loan_yes",
+    "contact_telephone",
+    "contact_unknown",
+    "day",
+    "month_aug",
+    "month_dec",
+    "month_feb",
+    "month_jan",
+    "month_jul",
+    "month_jun",
+    "month_mar",
+    "month_may",
+    "month_nov",
+    "month_oct",
+    "month_sep",
+    "campaign",
+    "pdays",
+    "previous",
+    "poutcome_other",
+    "poutcome_success",
+    "poutcome_unknown"
+  ],
+  "feature_sources": {
+    "age": "age",
+    "job_blue-collar": "job",
+    "job_entrepreneur": "job",
+    "job_housemaid": "job",
+    "job_management": "job",
+    "job_retired": "job",
+    "job_self-employed": "job",
+    "job_services": "job",
+    "job_student": "job",
+    "job_technician": "job",
+    "job_unemployed": "job",
+    "job_unknown": "job",
+    "marital_married": "marital",
+    "marital_single": "marital",
+    "education_secondary": "education",
+    "education_tertiary": "education",
+    "education_unknown": "education",
+    "default_yes": "default",
+    "balance": "balance",
+    "housing_yes": "housing",
+    "loan_yes": "loan",
+    "contact_telephone": "contact",
+    "contact_unknown": "contact",
+    "day": "day",
+    "month_aug": "month",
+    "month_dec": "month",
+    "month_feb": "month",
+    "month_jan": "month",
+    "month_jul": "month",
+    "month_jun": "month",
+    "month_mar": "month",
+    "month_may": "month",
+    "month_nov": "month",
+    "month_oct": "month",
+    "month_sep": "month",
+    "campaign": "campaign",
+    "pdays": "pdays",
+    "previous": "previous",
+    "poutcome_other": "poutcome",
+    "poutcome_success": "poutcome",
+    "poutcome_unknown": "poutcome"
+  },
+  "settings": {
+    "max_categories": 50,
+    "leakage_threshold": 0.98,
+    "test_size": 0.2,
+    "random_state": 42
+  }
+}

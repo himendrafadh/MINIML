@@ -1,0 +1,527 @@
+{
+  "run_id": "run_20261115_091824",
+  "target": "is_canceled",
+  "model": "xgboost",
+  "model_label": "XGBoost",
+  "model_file": "xgboost_model.json",
+  "mode": "default",
+  "hyperparameters": {
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "n_estimators": 150,
+    "scale_pos_weight": 1.6996806014867576
+  },
+  "tuning": null,
+  "train_seconds": 4.0,
+  "fit_seconds": 0.6,
+  "negative_class": "0",
+  "positive_class": "1",
+  "excluded_columns": [
+    "reservation_status_date"
+  ],
+  "best_threshold": 0.52,
+  "leakage_warnings": [
+    {
+      "column": "previous_bookings_not_canceled",
+      "check": "name",
+      "value": null,
+      "detail": "the name shares 'canceled' with the target 'is_canceled'"
+    },
+    {
+      "column": "reservation_status",
+      "check": "name",
+      "value": null,
+      "detail": "the name ends in 'status', which is often recorded after the outcome"
+    }
+  ],
+  "preprocessing": {
+    "settings": {
+      "max_categories": 50,
+      "leakage_threshold": 0.98,
+      "test_size": 0.2,
+      "random_state": 42
+    },
+    "dropped_columns": {
+      "reservation_status": "target leakage (categories explain 100.0% of the target)"
+    },
+    "columns": {
+      "hotel": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 2
+      },
+      "lead_time": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "arrival_date_year": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "arrival_date_month": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 12
+      },
+      "arrival_date_week_number": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "arrival_date_day_of_month": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "stays_in_weekend_nights": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "stays_in_week_nights": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "adults": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "children": {
+        "encoding": "numeric",
+        "why": "numbers stored as text"
+      },
+      "babies": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "meal": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 5
+      },
+      "country": {
+        "encoding": "frequency",
+        "why": "text categories; 173 categories > 50",
+        "n_categories": 173
+      },
+      "market_segment": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 8
+      },
+      "distribution_channel": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 5
+      },
+      "is_repeated_guest": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "previous_cancellations": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "previous_bookings_not_canceled": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "reserved_room_type": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 10
+      },
+      "assigned_room_type": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 12
+      },
+      "booking_changes": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "deposit_type": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 3
+      },
+      "agent": {
+        "encoding": "frequency",
+        "why": "integer codes stored as text (327 distinct); 328 categories > 50",
+        "n_categories": 328,
+        "missing_as_category": true
+      },
+      "company": {
+        "encoding": "frequency",
+        "why": "integer codes stored as text (337 distinct); 338 categories > 50",
+        "n_categories": 338,
+        "missing_as_category": true
+      },
+      "days_in_waiting_list": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "customer_type": {
+        "encoding": "one_hot",
+        "why": "text categories",
+        "n_categories": 4
+      },
+      "adr": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "required_car_parking_spaces": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      },
+      "total_of_special_requests": {
+        "encoding": "numeric",
+        "why": "numeric column"
+      }
+    },
+    "fitted_on": "training split only",
+    "preprocessing_version": 1
+  },
+  "threshold_source": "5-fold cross-validation on the training set",
+  "metrics": {
+    "f1": 0.8138499587798845,
+    "precision": 0.7918716577540107,
+    "recall": 0.8370830977953646,
+    "pr_auc": 0.9085162767157327,
+    "roc_auc": 0.9373889032596349,
+    "accuracy": 0.8581539492419801,
+    "baseline_accuracy": 0.6295753413183685
+  },
+  "plots": [
+    "confusion_matrix.png",
+    "pr_curve.png",
+    "roc_curve.png",
+    "shap_summary.png"
+  ],
+  "n_train": 95512,
+  "n_test": 23878,
+  "n_features": 72,
+  "threshold_curve": [
+    {
+      "threshold": 0.1,
+      "f1": 0.6776241630136326
+    },
+    {
+      "threshold": 0.11,
+      "f1": 0.6838570260483589
+    },
+    {
+      "threshold": 0.12,
+      "f1": 0.6897724814661869
+    },
+    {
+      "threshold": 0.13,
+      "f1": 0.695180160959006
+    },
+    {
+      "threshold": 0.14,
+      "f1": 0.7005935876517753
+    },
+    {
+      "threshold": 0.15,
+      "f1": 0.7054881617988414
+    },
+    {
+      "threshold": 0.16,
+      "f1": 0.7101860611794386
+    },
+    {
+      "threshold": 0.17,
+      "f1": 0.7151129363449692
+    },
+    {
+      "threshold": 0.18,
+      "f1": 0.7204097077514799
+    },
+    {
+      "threshold": 0.19,
+      "f1": 0.7264329775981064
+    },
+    {
+      "threshold": 0.2,
+      "f1": 0.7310910166483563
+    },
+    {
+      "threshold": 0.21,
+      "f1": 0.7359495504708339
+    },
+    {
+      "threshold": 0.22,
+      "f1": 0.7398701229002308
+    },
+    {
+      "threshold": 0.23,
+      "f1": 0.743487190573992
+    },
+    {
+      "threshold": 0.24,
+      "f1": 0.7470884036833054
+    },
+    {
+      "threshold": 0.25,
+      "f1": 0.7505204794985865
+    },
+    {
+      "threshold": 0.26,
+      "f1": 0.7535305206760079
+    },
+    {
+      "threshold": 0.27,
+      "f1": 0.7563825183903072
+    },
+    {
+      "threshold": 0.28,
+      "f1": 0.7589795120861944
+    },
+    {
+      "threshold": 0.29,
+      "f1": 0.7619293847865919
+    },
+    {
+      "threshold": 0.3,
+      "f1": 0.7648290458028226
+    },
+    {
+      "threshold": 0.31,
+      "f1": 0.7674593412600793
+    },
+    {
+      "threshold": 0.32,
+      "f1": 0.7701830603285228
+    },
+    {
+      "threshold": 0.33,
+      "f1": 0.7726229602721559
+    },
+    {
+      "threshold": 0.34,
+      "f1": 0.7746974110220138
+    },
+    {
+      "threshold": 0.35,
+      "f1": 0.7768936388668503
+    },
+    {
+      "threshold": 0.36,
+      "f1": 0.7793290513485903
+    },
+    {
+      "threshold": 0.37,
+      "f1": 0.7816776572360491
+    },
+    {
+      "threshold": 0.38,
+      "f1": 0.7838888822822895
+    },
+    {
+      "threshold": 0.39,
+      "f1": 0.7864285799829938
+    },
+    {
+      "threshold": 0.4,
+      "f1": 0.7884480718614928
+    },
+    {
+      "threshold": 0.41,
+      "f1": 0.7902984256857947
+    },
+    {
+      "threshold": 0.42,
+      "f1": 0.7926158680282797
+    },
+    {
+      "threshold": 0.43,
+      "f1": 0.7949219717612088
+    },
+    {
+      "threshold": 0.44,
+      "f1": 0.7966962833187335
+    },
+    {
+      "threshold": 0.45,
+      "f1": 0.7993931731984829
+    },
+    {
+      "threshold": 0.46,
+      "f1": 0.800960703152946
+    },
+    {
+      "threshold": 0.47,
+      "f1": 0.8039200475784138
+    },
+    {
+      "threshold": 0.48,
+      "f1": 0.8060785825351818
+    },
+    {
+      "threshold": 0.49,
+      "f1": 0.8076394759087067
+    },
+    {
+      "threshold": 0.5,
+      "f1": 0.8092542785650249
+    },
+    {
+      "threshold": 0.51,
+      "f1": 0.8100882177842723
+    },
+    {
+      "threshold": 0.52,
+      "f1": 0.8106836613284829
+    },
+    {
+      "threshold": 0.53,
+      "f1": 0.8103975112340132
+    },
+    {
+      "threshold": 0.54,
+      "f1": 0.8098780624230898
+    },
+    {
+      "threshold": 0.55,
+      "f1": 0.8093782720661064
+    },
+    {
+      "threshold": 0.56,
+      "f1": 0.8083728527014055
+    },
+    {
+      "threshold": 0.57,
+      "f1": 0.807517034850918
+    },
+    {
+      "threshold": 0.58,
+      "f1": 0.8059897352152106
+    },
+    {
+      "threshold": 0.59,
+      "f1": 0.8036784581031848
+    },
+    {
+      "threshold": 0.6,
+      "f1": 0.8017464663657219
+    },
+    {
+      "threshold": 0.61,
+      "f1": 0.8000178888209776
+    },
+    {
+      "threshold": 0.62,
+      "f1": 0.797556142668428
+    },
+    {
+      "threshold": 0.63,
+      "f1": 0.7958751663239385
+    },
+    {
+      "threshold": 0.64,
+      "f1": 0.793017380452318
+    },
+    {
+      "threshold": 0.65,
+      "f1": 0.7903648427085089
+    },
+    {
+      "threshold": 0.66,
+      "f1": 0.7873053115786549
+    },
+    {
+      "threshold": 0.67,
+      "f1": 0.7842576473514051
+    },
+    {
+      "threshold": 0.68,
+      "f1": 0.7817635458728519
+    },
+    {
+      "threshold": 0.69,
+      "f1": 0.7774041269991633
+    },
+    {
+      "threshold": 0.7,
+      "f1": 0.7738404009865543
+    },
+    {
+      "threshold": 0.71,
+      "f1": 0.7685638596772899
+    },
+    {
+      "threshold": 0.72,
+      "f1": 0.7631711069722245
+    },
+    {
+      "threshold": 0.73,
+      "f1": 0.7573056859250054
+    },
+    {
+      "threshold": 0.74,
+      "f1": 0.7516049708712228
+    },
+    {
+      "threshold": 0.75,
+      "f1": 0.7443736871936786
+    },
+    {
+      "threshold": 0.76,
+      "f1": 0.7370832701605431
+    },
+    {
+      "threshold": 0.77,
+      "f1": 0.7292191435768262
+    },
+    {
+      "threshold": 0.78,
+      "f1": 0.7190697192940081
+    },
+    {
+      "threshold": 0.79,
+      "f1": 0.703125
+    },
+    {
+      "threshold": 0.8,
+      "f1": 0.6784698186035555
+    },
+    {
+      "threshold": 0.81,
+      "f1": 0.6520325810790615
+    },
+    {
+      "threshold": 0.82,
+      "f1": 0.6293540427322635
+    },
+    {
+      "threshold": 0.83,
+      "f1": 0.6105817012569424
+    },
+    {
+      "threshold": 0.84,
+      "f1": 0.596937164508999
+    },
+    {
+      "threshold": 0.85,
+      "f1": 0.5868344550197124
+    },
+    {
+      "threshold": 0.86,
+      "f1": 0.5773622007745249
+    },
+    {
+      "threshold": 0.87,
+      "f1": 0.5702754515185148
+    },
+    {
+      "threshold": 0.88,
+      "f1": 0.5637053109727658
+    },
+    {
+      "threshold": 0.89,
+      "f1": 0.5580495356037152
+    },
+    {
+      "threshold": 0.9,
+      "f1": 0.5529479107040641
+    }
+  ]
+}
