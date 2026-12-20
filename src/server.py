@@ -1,4 +1,4 @@
-"""FastAPI backend for the Mini-AutoML web UI.
+"""FastAPI backend for the MiniML web UI.
 
 Serves the static front-end (src/static) and a small JSON API:
 
@@ -91,7 +91,7 @@ MODES = ("default", "tuned")
 DEFAULT_MAX_CATEGORIES = 50
 DEFAULT_TUNE_BUDGET = 20
 
-app = FastAPI(title="Mini-AutoML", docs_url="/api/docs", redoc_url=None)
+app = FastAPI(title="MiniML", docs_url="/api/docs", redoc_url=None)
 
 
 def now_iso() -> str:

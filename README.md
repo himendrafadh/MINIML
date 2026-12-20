@@ -1,4 +1,4 @@
-# Mini-MLaaS Platform: Universal AutoML Web App with DIY Experiment Tracker
+# MiniML: Universal AutoML Web App with DIY Experiment Tracker
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
@@ -15,7 +15,7 @@
 
 ## Project Overview
 
-**Mini-MLaaS** is a Dockerized, end-to-end *Machine Learning as a Service* platform. Upload **any binary-classification CSV** through a lightweight web UI (FastAPI backend, plain HTML/CSS/JavaScript frontend), pick the column to predict and a model (or all six at once), and the platform runs a two-stage pipeline: universal data cleaning, then imbalance-aware training with an F1-optimised decision threshold and SHAP explanations. Choosing "compare all models" trains XGBoost, Random Forest, Logistic Regression, HistGradientBoosting, LightGBM and CatBoost on the same split and ranks them side by side.
+**MiniML** is a Dockerized, end-to-end *Machine Learning as a Service* platform. Upload **any binary-classification CSV** through a lightweight web UI (FastAPI backend, plain HTML/CSS/JavaScript frontend), pick the column to predict and a model (or all six at once), and the platform runs a two-stage pipeline: universal data cleaning, then imbalance-aware training with an F1-optimised decision threshold and SHAP explanations. Choosing "compare all models" trains XGBoost, Random Forest, Logistic Regression, HistGradientBoosting, LightGBM and CatBoost on the same split and ranks them side by side.
 
 Instead of using MLflow or another tracking server, the project includes a **custom experiment logger written from scratch with standard Python file I/O**. Every run is recorded, reproducible and inspectable with nothing more than a CSV reader. The project combines **software engineering** (modular CLI stages, process isolation, containerisation, no extra dependencies for tracking) with **machine learning** (class-imbalance handling, threshold optimisation, explainability).
 
@@ -216,8 +216,8 @@ Interactive API docs (Swagger UI) are served at `/api/docs`.
 ### Option A: Docker (recommended)
 
 ```bash
-git clone https://github.com/himendrafadh/Dockerized-ML-Training-Pipeline.git
-cd Dockerized-ML-Training-Pipeline
+git clone https://github.com/himendrafadh/MINIML.git
+cd MINIML
 docker compose up --build
 ```
 

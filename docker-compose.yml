@@ -1,7 +1,7 @@
 services:
   ml-app:
     build: .
-    image: mini-automl-xgboost:latest
+    image: miniml:latest
     container_name: ml-app
     # Run as your own user so files written to ./outputs and ./data are not owned by root.
     # Override with APP_UID / APP_GID if your user id is not 1000 (check with `id -u` / `id -g`).

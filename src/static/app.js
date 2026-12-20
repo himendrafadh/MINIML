@@ -1,4 +1,4 @@
-/* Mini-AutoML front-end: vanilla JS, hash routing, talks to the FastAPI backend in server.py.
+/* MiniML front-end: vanilla JS, hash routing, talks to the FastAPI backend in server.py.
  *
  * Routes
  *   #/new            upload a dataset, profile its columns, pick a target, train
@@ -14,7 +14,7 @@
 
 const I18N = {
   en: {
-    "doc.title": "Mini-AutoML",
+    "doc.title": "MiniML",
     "skip": "Skip to content",
     "nav.label": "Main",
     "nav.new": "New run",
@@ -30,7 +30,7 @@ const I18N = {
     "retry": "Try again",
     "error.network": "Cannot reach the server. Check that the container is running.",
     "notFound.title": "Page not found",
-    "notFound.body": "This address does not match any page in Mini-AutoML.",
+    "notFound.body": "This address does not match any page in MiniML.",
     "notFound.cta": "Go to New run",
 
     "new.loading": "Loading dataset…",
@@ -300,7 +300,7 @@ const I18N = {
     "predict.singleProb": "Positive-class probability: {prob} (threshold {th})",
   },
   id: {
-    "doc.title": "Mini-AutoML",
+    "doc.title": "MiniML",
     "skip": "Langsung ke konten",
     "nav.label": "Utama",
     "nav.new": "Run baru",
@@ -316,7 +316,7 @@ const I18N = {
     "retry": "Coba lagi",
     "error.network": "Server tidak bisa dihubungi. Pastikan kontainer sedang berjalan.",
     "notFound.title": "Halaman tidak ditemukan",
-    "notFound.body": "Alamat ini tidak cocok dengan halaman mana pun di Mini-AutoML.",
+    "notFound.body": "Alamat ini tidak cocok dengan halaman mana pun di MiniML.",
     "notFound.cta": "Ke Run baru",
 
     "new.loading": "Memuat dataset…",
@@ -699,7 +699,7 @@ function elapsedSeconds(total) {
 }
 
 function setTitle(text) {
-  document.title = text ? `${text} · Mini-AutoML` : "Mini-AutoML";
+  document.title = text ? `${text} · MiniML` : "MiniML";
 }
 
 function render(html) {
