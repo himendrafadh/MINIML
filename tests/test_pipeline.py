@@ -16,6 +16,9 @@ if str(SRC_DIR) not in sys.path:
 
 import preprocess as pr
 import server as srv
+import train as tr
+from fastapi import HTTPException
+from models import DEFAULT_MODEL, MODELS
 
 
 def test_space_trap_and_na_token_numeric_parsing():
@@ -162,3 +165,57 @@ def test_end_to_end_preprocess_and_strict_transform_roundtrip(tmp_path: Path, mo
     assert any("extra_col" in w for w in warnings)
     assert any("Enterprise" in w for w in warnings)
     assert np.isfinite(X_inf.to_numpy()).all()
+
+
+def test_parse_selected_models_and_api_validation():
+    all_keys = list(MODELS.keys())
+    assert tr.parse_selected_models(None, None) == [DEFAULT_MODEL]
+    assert tr.parse_selected_models(None, "lightgbm") == ["lightgbm"]
+    assert tr.parse_selected_models("all") == all_keys
+    assert tr.parse_selected_models("lightgbm,xgboost,catboost") == ["lightgbm", "xgboost", "catboost"]
+    assert tr.parse_selected_models("XGBoost, lightgbm, xgboost, CATBOOST") == ["xgboost", "lightgbm", "catboost"]
+
+    for bad_models, bad_model in [("", None), (" , , ", None), ("lightgbm,unknown", None), ("xgboost", "lightgbm")]:
+        with pytest.raises(ValueError):
+            tr.parse_selected_models(bad_models, bad_model)
+
+    assert srv.normalize_requested_models(None, None) == [DEFAULT_MODEL]
+    assert srv.normalize_requested_models(None, "catboost") == ["catboost"]
+    assert srv.normalize_requested_models(["all"]) == all_keys
+    assert srv.normalize_requested_models("lightgbm,xgboost") == ["lightgbm", "xgboost"]
+    assert srv.normalize_requested_models(["lightgbm", "xgboost", "catboost", "xgboost"]) == [
+        "lightgbm", "xgboost", "catboost"
+    ]
+
+    for bad_payload in [[], [""], ["xgboost", " "], ["xgboost", "nope"], ["xgboost"] * (len(MODELS) + 1)]:
+        with pytest.raises(HTTPException) as exc:
+            srv.normalize_requested_models(bad_payload)
+        assert exc.value.status_code == 400
+
+    for subset in [["lightgbm"], ["lightgbm", "xgboost", "catboost"], all_keys]:
+        steps = srv.build_steps(subset)
+        assert len(steps) == 2
+        cmd = srv.step_command(steps[1], "churn", {"mode": "default", "tune_budget": 20, "exclude": []})
+        idx = cmd.index("--models")
+        assert cmd[idx + 1] == ",".join(subset)
+        assert "--model" not in cmd
+
+
+def test_build_ranking_and_comparison_chart_dynamic(tmp_path: Path):
+    sample = [
+        {"model": "catboost", "model_label": "CatBoost", "metrics": {"f1": 0.70, "pr_auc": 0.75}},
+        {"model": "lightgbm", "model_label": "LightGBM", "metrics": {"f1": 0.74, "pr_auc": 0.76}},
+        {"model": "xgboost", "model_label": "XGBoost", "metrics": {"f1": 0.74, "pr_auc": 0.79}},
+    ]
+    ranked = tr.build_ranking(sample)
+    assert [r["model"] for r in ranked] == ["xgboost", "lightgbm", "catboost"]
+    assert [r["rank"] for r in ranked] == [1, 2, 3]
+
+    # Single-model call must be a clean no-op without raising.
+    single_out = tmp_path / "single.png"
+    tr.save_comparison_chart(ranked[:1], "target", single_out)
+    assert not single_out.exists()
+
+    cmp_out = tmp_path / "cmp3.png"
+    tr.save_comparison_chart(ranked, "target", cmp_out)
+    assert cmp_out.is_file() and cmp_out.stat().st_size > 0

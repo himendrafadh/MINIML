@@ -1,15 +1,17 @@
 """Stage 2: model training with a custom (file-based) experiment logger.
 
-The model is chosen with --model (see models.py: XGBoost, Random Forest, Logistic Regression,
-HistGradientBoosting, LightGBM, CatBoost) and the mode with --mode:
+Models are chosen with --models (comma-separated keys from models.py or 'all'; legacy --model
+is also accepted) and the mode with --mode:
     * default: fixed hyperparameters (--max-depth, --learning-rate, --n-estimators), a fair baseline
     * tuned:   random search with cross-validation on the training set (see tuning.py)
 The decision threshold is chosen with 5-fold cross-validation on the training set, so the
 test set is only used for the final scores.
-No external tracking server is used. Every run:
+No external tracking server is used. Every trained model:
     * creates   outputs/run_YYYYMMDD_HHMMSS/
     * saves     the model file, evaluation plots, shap_summary.png, run_metrics.json inside it
     * appends a row to the global  outputs/experiments_log.csv
+When 2 or more models are trained together, a dynamic ranking summary and comparison chart are
+saved under outputs/comparisons/.
 """
 
 from __future__ import annotations
@@ -367,10 +369,96 @@ def append_to_experiment_log(log_path: Path, row: dict) -> None:
     logger.info("Appended run to %s", log_path)
 
 
+def parse_selected_models(models_arg: str | None, model_arg: str | None = None) -> list[str]:
+    """Parse --models (comma-separated keys or 'all') or legacy --model into unique ordered keys."""
+    if models_arg is not None and model_arg is not None:
+        raise ValueError("Pass either --models or --model, not both")
+
+    if model_arg is not None:
+        key = model_arg.strip().lower()
+        if not key or key not in MODELS:
+            raise ValueError(f"Unknown model '{model_arg}'. Valid options: {', '.join(MODELS)} (or 'all' via --models)")
+        return [key]
+
+    if models_arg is None:
+        return [DEFAULT_MODEL]
+
+    raw = models_arg.strip()
+    if not raw:
+        raise ValueError(f"--models cannot be empty. Choose 1-{len(MODELS)} model(s) from: {', '.join(MODELS)} (or 'all')")
+    if raw.lower() == "all":
+        return list(MODELS.keys())
+
+    parts = [item.strip().lower() for item in raw.split(",") if item.strip()]
+    if not parts:
+        raise ValueError(f"--models cannot be empty. Choose 1-{len(MODELS)} model(s) from: {', '.join(MODELS)} (or 'all')")
+
+    unknown = [m for m in parts if m not in MODELS]
+    if unknown:
+        raise ValueError(
+            f"Unknown model(s): {', '.join(dict.fromkeys(unknown))}. "
+            f"Valid options: {', '.join(MODELS)} (or 'all')"
+        )
+    return list(dict.fromkeys(parts))
+
+
+def build_ranking(results: list[dict]) -> list[dict]:
+    """Rank trained model results by holdout F1 descending (tie-break by PR-AUC descending)."""
+    ordered = sorted(
+        results,
+        key=lambda r: (float(r["metrics"]["f1"]), float(r["metrics"]["pr_auc"])),
+        reverse=True,
+    )
+    return [{**entry, "rank": idx} for idx, entry in enumerate(ordered, start=1)]
+
+
+def save_comparison_chart(ranked: list[dict], target: str, out_path: Path) -> None:
+    """Save a dynamic horizontal F1-score comparison bar chart for len(ranked) models."""
+    if len(ranked) < 2:
+        return
+    labels = [r["model_label"] for r in ranked]
+    scores = [float(r["metrics"]["f1"]) for r in ranked]
+    colors = ["#0b8ac9"] + ["#cbd5e1"] * (len(ranked) - 1)
+
+    fig_h = max(3.0, 0.58 * len(ranked) + 1.3)
+    fig, ax = plt.subplots(figsize=(7.5, fig_h))
+    y = np.arange(len(ranked))
+    bars = ax.barh(y, scores, height=0.6, color=colors, edgecolor="#202124", linewidth=0.9, zorder=3)
+    ax.invert_yaxis()
+    max_score = max(scores) if scores else 1.0
+    min_score = min(scores) if scores else 0.0
+    x_low = max(0.0, round(min_score - 0.05, 2)) if (max_score - min_score) < 0.25 else 0.0
+    x_high = min(1.08, max(max_score + 0.08, x_low + 0.12))
+    ax.set_xlim(x_low, x_high)
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels)
+    ax.set_xlabel("F1-Score (Holdout Test)")
+    ax.set_title(f"Model Comparison ({len(ranked)} models) — Target: {target}")
+    ax.grid(axis="x", alpha=0.25, zorder=0)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+    offset = (x_high - x_low) * 0.015
+    for idx, (bar, val) in enumerate(zip(bars, scores)):
+        ax.text(
+            val + offset,
+            bar.get_y() + bar.get_height() / 2,
+            f"{val:.4f}",
+            va="center",
+            ha="left",
+            fontweight="bold" if idx == 0 else "normal",
+        )
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Universal binary-classification training with a DIY experiment logger")
     p.add_argument("--target", required=True, help="Name of the target column (same as in preprocess)")
-    p.add_argument("--model", choices=list(MODELS), default=DEFAULT_MODEL, help="Which model to train")
+    p.add_argument("--model", default=None, help="Single model to train (legacy alias for --models)")
+    p.add_argument("--models", default=None,
+                   help=f"Comma-separated model keys ({', '.join(MODELS)}) or 'all' (default: {DEFAULT_MODEL})")
     p.add_argument("--train-path", type=Path, default=Path("data/processed/train.parquet"))
     p.add_argument("--test-path", type=Path, default=Path("data/processed/test.parquet"))
     p.add_argument("--output-dir", type=Path, default=Path("outputs"))
@@ -391,25 +479,26 @@ def parse_args() -> argparse.Namespace:
                    help="Folds used to choose the threshold on the training set (0 = choose on the test set)")
     p.add_argument("--shap-samples", type=int, default=2000, help="Max test rows used for SHAP")
     p.add_argument("--export-dir", type=Path, default=None,
-                   help="Optional dataset model bundle folder (e.g. models/<dataset>) to also save model + metrics + preprocessing.json")
+                   help="Optional dataset model bundle folder (e.g. models/<dataset>) to also save model(s) + metrics + preprocessing.json")
     p.add_argument("--random-state", type=int, default=42)
     p.add_argument("--log-level", default="INFO")
     return p.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
-    setup_logging(args.log_level)
-    spec = get_model(args.model)
-    logger.info("=== Stage 2: Training started (model=%s, mode=%s, target='%s') ===", spec.label, args.mode, args.target)
-    started_all = time.time()
-
-    X_train, y_train = load_split(args.train_path, args.target)
-    X_test, y_test = load_split(args.test_path, args.target)
-    if list(X_train.columns) != list(X_test.columns):
-        raise ValueError("Train/test feature columns do not match")
-
-    spw = compute_scale_pos_weight(y_train)
+def train_one_model(
+    spec: ModelSpec,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+    spw: float,
+    args: argparse.Namespace,
+    labels: dict[str, str],
+    meta: dict,
+) -> dict:
+    """Train, tune threshold, evaluate, plot, and log one model from the registry."""
+    logger.info("--- Training model=%s (%s, mode=%s, target='%s') ---", spec.key, spec.label, args.mode, args.target)
+    started_model = time.time()
     hyperparams = {"max_depth": args.max_depth, "learning_rate": args.learning_rate, "n_estimators": args.n_estimators}
     tuning_report, search_oof = None, None
     if args.mode == "tuned":
@@ -450,7 +539,7 @@ def main() -> None:
         best_t, curve, threshold_source = chosen
     logger.info("Final metrics on the test set at threshold %.2f:", best_t)
     metrics = evaluate(y_test, proba, best_t)
-    train_seconds = round(time.time() - started_all, 1)  # tuning + threshold CV + final fit
+    train_seconds = round(time.time() - started_model, 1)  # tuning + threshold CV + final fit
 
     # ---- DIY logging: per-run folder + global CSV ----
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -466,8 +555,6 @@ def main() -> None:
         logger.info("Copied preprocessing spec -> %s", run_dir / "preprocessing.json")
 
     # Evaluation + explainability plots (each one is optional / non-fatal).
-    labels = load_class_labels(args.train_path)
-    meta = load_metadata(args.train_path)
     shap_importance: dict = {}
     plots = {
         "confusion_matrix.png": (save_confusion_matrix, y_test, proba, best_t, labels),
@@ -502,24 +589,6 @@ def main() -> None:
     }, indent=2)
     (run_dir / "run_metrics.json").write_text(run_metrics_text)
 
-    if args.export_dir is not None:
-        exp = args.export_dir
-        has_legacy = (
-            exp.exists()
-            and not (exp / "preprocessing.json").exists()
-            and any(p.is_file() and (p.name == "metadata.json" or p.suffix in {".json", ".joblib", ".txt", ".cbm"}) for p in exp.iterdir())
-        )
-        if has_legacy:
-            logger.warning("Skipped export to %s because legacy model files exist without preprocessing.json", exp)
-        else:
-            exp.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(run_dir / spec.filename, exp / spec.filename)
-            if (run_dir / "preprocessing.json").exists():
-                shutil.copy2(run_dir / "preprocessing.json", exp / "preprocessing.json")
-            (exp / "run_metrics.json").write_text(run_metrics_text)
-            (exp / f"{spec.key}_metrics.json").write_text(run_metrics_text)
-            logger.info("Exported inference bundle -> %s (%s)", exp, spec.filename)
-
     append_to_experiment_log(args.output_dir / "experiments_log.csv", {
         "Timestamp": run_id,
         "Target_Column": args.target,
@@ -539,7 +608,114 @@ def main() -> None:
         "Train_Seconds": train_seconds,
         "Hyperparameters": json.dumps({k: round(v, 6) if isinstance(v, float) else v for k, v in used.items()}),
     })
-    logger.info("=== Stage 2: Training finished ===")
+    logger.info("Finished model=%s run_id=%s f1=%.4f pr_auc=%.4f", spec.key, run_id, metrics["f1"], metrics["pr_auc"])
+    return {
+        "run_id": run_id,
+        "run_dir": run_dir,
+        "model": spec.key,
+        "model_label": spec.label,
+        "model_file": spec.filename,
+        "mode": args.mode,
+        "best_threshold": best_t,
+        "metrics": metrics,
+        "run_metrics_text": run_metrics_text,
+        "train_seconds": train_seconds,
+    }
+
+
+def export_bundle(export_dir: Path, results: list[dict], best: dict) -> None:
+    """Export trained model(s), preprocessing.json, and metrics into export_dir (best -> run_metrics.json)."""
+    has_legacy = (
+        export_dir.exists()
+        and not (export_dir / "preprocessing.json").exists()
+        and any(p.is_file() and (p.name == "metadata.json" or p.suffix in {".json", ".joblib", ".txt", ".cbm"}) for p in export_dir.iterdir())
+    )
+    if has_legacy:
+        logger.warning("Skipped export to %s because legacy model files exist without preprocessing.json", export_dir)
+        return
+
+    export_dir.mkdir(parents=True, exist_ok=True)
+    for res in results:
+        shutil.copy2(res["run_dir"] / res["model_file"], export_dir / res["model_file"])
+        (export_dir / f"{res['model']}_metrics.json").write_text(res["run_metrics_text"])
+    prep_src = best["run_dir"] / "preprocessing.json"
+    if prep_src.exists():
+        shutil.copy2(prep_src, export_dir / "preprocessing.json")
+    (export_dir / "run_metrics.json").write_text(best["run_metrics_text"])
+    logger.info("Exported inference bundle -> %s (%d model(s); best=%s %s)", export_dir, len(results), best["model"], best["model_file"])
+
+
+def main() -> None:
+    args = parse_args()
+    setup_logging(args.log_level)
+    selected_models = parse_selected_models(args.models, args.model)
+    logger.info(
+        "=== Stage 2: Training started (%d model(s): %s, mode=%s, target='%s') ===",
+        len(selected_models), ", ".join(selected_models), args.mode, args.target,
+    )
+
+    X_train, y_train = load_split(args.train_path, args.target)
+    X_test, y_test = load_split(args.test_path, args.target)
+    if list(X_train.columns) != list(X_test.columns):
+        raise ValueError("Train/test feature columns do not match")
+
+    spw = compute_scale_pos_weight(y_train)
+    labels = load_class_labels(args.train_path)
+    meta = load_metadata(args.train_path)
+
+    results = []
+    for key in selected_models:
+        spec = get_model(key)
+        results.append(train_one_model(spec, X_train, y_train, X_test, y_test, spw, args, labels, meta))
+
+    ranked = build_ranking(results)
+    best = ranked[0]
+
+    if len(ranked) > 1:
+        logger.info("=== Model Ranking (%d model(s), best=%s F1=%.4f) ===", len(ranked), best["model_label"], best["metrics"]["f1"])
+        for row in ranked:
+            logger.info(
+                "  #%d %-22s run_id=%s F1=%.4f PR-AUC=%.4f t=%.2f",
+                row["rank"], row["model_label"], row["run_id"],
+                row["metrics"]["f1"], row["metrics"]["pr_auc"], row["best_threshold"],
+            )
+        cmp_dir = args.output_dir / "comparisons"
+        cmp_dir.mkdir(parents=True, exist_ok=True)
+        batch_tag = datetime.now().strftime("%Y%m%d_%H%M%S")
+        chart_path = cmp_dir / f"compare_{batch_tag}.png"
+        safe_plot("model_comparison.png", save_comparison_chart, ranked, args.target, chart_path)
+        summary_path = cmp_dir / f"compare_{batch_tag}.json"
+        summary_path.write_text(json.dumps({
+            "target": args.target,
+            "mode": args.mode,
+            "n_models": len(ranked),
+            "best_model": best["model"],
+            "best_run_id": best["run_id"],
+            "ranking": [
+                {
+                    "rank": r["rank"],
+                    "model": r["model"],
+                    "model_label": r["model_label"],
+                    "run_id": r["run_id"],
+                    "f1": r["metrics"]["f1"],
+                    "pr_auc": r["metrics"]["pr_auc"],
+                    "roc_auc": r["metrics"]["roc_auc"],
+                    "accuracy": r["metrics"]["accuracy"],
+                    "best_threshold": r["best_threshold"],
+                }
+                for r in ranked
+            ],
+            "chart": chart_path.name if chart_path.exists() else None,
+        }, indent=2))
+        logger.info("Saved comparison summary -> %s", summary_path)
+
+    if args.export_dir is not None:
+        export_bundle(args.export_dir, results, best)
+
+    logger.info(
+        "=== Stage 2: Training finished (%d model(s): %s | best=%s %s) ===",
+        len(ranked), ",".join(r["model"] for r in ranked), best["model"], best["run_id"],
+    )
 
 
 if __name__ == "__main__":

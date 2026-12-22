@@ -8,8 +8,8 @@ Serves the static front-end (src/static) and a small JSON API:
     GET  /api/models                       the models train.py can train
     POST /api/jobs        {"target": ..., "models": [...], "exclude": [...]}
                                            start preprocess.py (minus excluded columns), then
-                                           train.py once per model, in the background
-                                           (several models = comparison)
+                                           train.py --models <csv> in the background
+                                           (1 to 6 models; 2+ models produce a comparison)
     GET  /api/jobs/current                 the job that is running right now (or null)
     GET  /api/jobs/{job_id}                status, per-step logs and resulting run ids
     GET  /api/runs                         every row of outputs/experiments_log.csv
@@ -186,26 +186,67 @@ def last_error_line(output: str) -> str:
     return line.split("| ")[-1].strip()
 
 
+def normalize_requested_models(models: list[str] | str | None, model: str | None = None) -> list[str]:
+    """Validate and deduplicate requested models (1..len(MODELS)), keeping order and legacy fallback."""
+    if models is None and model is None:
+        return [DEFAULT_MODEL]
+    if models is None:
+        raw = [model] if isinstance(model, str) else []
+    elif isinstance(models, str):
+        raw = [item.strip() for item in models.split(",") if item.strip()]
+    else:
+        raw = [item.strip() for item in models if isinstance(item, str) and item.strip()]
+        if len(raw) != len(models):
+            raise HTTPException(400, f"model names must be non-empty strings from: {', '.join(MODELS)}")
+
+    if not raw:
+        raise HTTPException(400, f"choose at least 1 model (max {len(MODELS)}) from: {', '.join(MODELS)}")
+    if len(raw) == 1 and raw[0].strip().lower() == "all":
+        return list(MODELS.keys())
+
+    lowered = [item.strip().lower() for item in raw]
+    unknown = [m for m in lowered if m not in MODELS]
+    if unknown:
+        raise HTTPException(
+            400,
+            f"unknown model(s): {', '.join(dict.fromkeys(unknown))}. "
+            f"choose 1-{len(MODELS)} from: {', '.join(MODELS)}",
+        )
+    if len(lowered) > len(MODELS):
+        raise HTTPException(400, f"choose at most {len(MODELS)} models")
+    selected = list(dict.fromkeys(lowered))  # drop duplicates, keep order
+    if not 1 <= len(selected) <= len(MODELS):
+        raise HTTPException(400, f"choose between 1 and {len(MODELS)} models from: {', '.join(MODELS)}")
+    return selected
+
+
 def build_steps(models: list[str]) -> list[dict]:
-    """One preprocessing step, then one training step per model (all on the same split)."""
-    steps = [{"key": "preprocess", "model": None, "label": "Validate and preprocess the data"}]
-    steps += [{"key": f"train_{key}", "model": key,
-               "label": f"Train {MODELS[key].label}, tune the threshold, explain the model"}
-              for key in models]
+    """One preprocessing step, then one training step running train.py --models <csv>."""
+    labels = ", ".join(MODELS[key].label for key in models)
+    train_label = (
+        f"Train {labels}, tune the threshold, explain the model"
+        if len(models) == 1
+        else f"Train and compare {len(models)} models: {labels}"
+    )
+    steps = [
+        {"key": "preprocess", "model": None, "models": [], "label": "Validate and preprocess the data"},
+        {"key": "train_models", "model": models[0] if len(models) == 1 else None, "models": list(models), "label": train_label},
+    ]
     for step in steps:
-        step.update({"status": "waiting", "log": "", "run_id": None, "started_at": None, "finished_at": None})
+        step.update({"status": "waiting", "log": "", "run_id": None, "run_ids": [], "started_at": None, "finished_at": None})
     return steps
 
 
 def step_command(step: dict, target: str, job: dict) -> list[str]:
     """CLI call for one step. Every setting is passed explicitly, so a job never falls back
     to a different default than the one it shows; the run records them in run_metrics.json."""
-    if step["model"] is None:
+    if step["key"] == "preprocess":
         # "--exclude=NAME" (one token) so column names starting with '-' are not read as options
         return [sys.executable, str(SRC_DIR / "preprocess.py"), "--target", target,
                 "--max-categories", str(job["max_categories"]),
                 *[f"--exclude={name}" for name in job["exclude"]]]
-    return [sys.executable, str(SRC_DIR / "train.py"), "--target", target, "--model", step["model"],
+    selected = step.get("models") or ([step["model"]] if step.get("model") else job["models"])
+    return [sys.executable, str(SRC_DIR / "train.py"), "--target", target, "--models", ",".join(selected),
             "--mode", job["mode"], "--tune-budget", str(job["tune_budget"])]
 
 
@@ -220,26 +261,48 @@ def run_job(job_id: str, target: str) -> None:
         for step in job["steps"]:
             with JOBS_LOCK:
                 step["status"], step["started_at"] = "running", now_iso()
+            timeout_s = (
+                max(STEP_TIMEOUT_S, 300 * max(1, len(job["models"])))
+                if step["key"] != "preprocess" and job["mode"] == "tuned"
+                else STEP_TIMEOUT_S
+            )
             try:
                 result = subprocess.run(
                     step_command(step, target, job),
-                    cwd=ROOT, capture_output=True, text=True, timeout=STEP_TIMEOUT_S,
+                    cwd=ROOT, capture_output=True, text=True, timeout=timeout_s,
                 )
                 output = (result.stdout + result.stderr).strip()
                 failed = result.returncode != 0
                 error = last_error_line(output) if failed else None
             except subprocess.TimeoutExpired:
                 output, failed = "", True
-                error = f"step timed out after {STEP_TIMEOUT_S // 60} minutes"
+                error = f"step timed out after {timeout_s // 60} minutes"
 
-            found = re.findall(r"run_\d{8}_\d{6}", output) if step["model"] and not failed else []
+            found = list(dict.fromkeys(re.findall(r"run_\d{8}_\d{6}", output))) if step["key"] != "preprocess" else []
+            trained_models: list[str] = []
+            best_run_id: str | None = None
+            best_key = (-1.0, -1.0)
+            for rid in found:
+                rm = read_run_metrics(rid)
+                mkey = rm.get("model")
+                if mkey:
+                    trained_models.append(mkey)
+                mscores = rm.get("metrics") or {}
+                score = (float(mscores.get("f1") or -1.0), float(mscores.get("pr_auc") or -1.0))
+                if score > best_key:
+                    best_key = score
+                    best_run_id = rid
+
             with JOBS_LOCK:
                 step["log"], step["finished_at"] = output, now_iso()
                 step["status"] = "failed" if failed else "done"
                 if found:
-                    step["run_id"] = found[-1]
-                    job["run_ids"].append(found[-1])
-                    job["run_id"] = found[-1]
+                    step["run_ids"] = found
+                    step["run_id"] = best_run_id or found[-1]
+                    job["run_ids"].extend(rid for rid in found if rid not in job["run_ids"])
+                    job["best_run_id"] = best_run_id or found[-1]
+                    job["run_id"] = job["best_run_id"]
+                    job["trained_models"] = trained_models
                 if failed:
                     job["status"], job["error"] = "failed", error
             if failed:
@@ -317,9 +380,10 @@ def run_or_404(run_id: str) -> dict:
 # --------------------------------------------------------------------------- #
 class JobRequest(BaseModel):
     target: str
-    models: list[str] = [DEFAULT_MODEL]
-    exclude: list[str] = []  # columns to leave out, e.g. ones only known after the outcome
-    mode: str = "default"    # "default" (fixed hyperparameters) or "tuned" (CV search on the training set)
+    models: list[str] | str | None = None
+    model: str | None = None  # legacy single-model payload fallback
+    exclude: list[str] = []   # columns to leave out, e.g. ones only known after the outcome
+    mode: str = "default"     # "default" (fixed hyperparameters) or "tuned" (CV search on the training set)
     max_categories: int = DEFAULT_MAX_CATEGORIES  # one-hot up to this many values, frequency encoding above
     tune_budget: int = DEFAULT_TUNE_BUDGET        # tuned mode: candidates per model
 
@@ -393,11 +457,7 @@ def start_job(req: JobRequest) -> dict:
         raise HTTPException(400, "upload a dataset first")
     if req.target not in {c["name"] for c in info["columns"]}:
         raise HTTPException(400, f"column '{req.target}' is not in the dataset")
-    unknown = [m for m in req.models if m not in MODELS]
-    if unknown or not req.models:
-        raise HTTPException(400, f"choose at least one model from: {', '.join(MODELS)}"
-                                 + (f" (unknown: {', '.join(unknown)})" if unknown else ""))
-    models = list(dict.fromkeys(req.models))  # drop duplicates, keep order
+    models = normalize_requested_models(req.models, req.model)
     columns = {c["name"] for c in info["columns"]}
     exclude = list(dict.fromkeys(req.exclude))
     if req.target in exclude:
@@ -419,7 +479,8 @@ def start_job(req: JobRequest) -> dict:
             raise HTTPException(409, "another training job is already running")
         job_id = uuid.uuid4().hex[:12]
         job = {
-            "id": job_id, "target": req.target, "dataset": info["filename"], "models": models, "exclude": exclude,
+            "id": job_id, "target": req.target, "dataset": info["filename"], "models": models,
+            "trained_models": [], "n_models": len(models), "best_run_id": None, "exclude": exclude,
             "mode": req.mode, "max_categories": req.max_categories, "tune_budget": req.tune_budget,
             "status": "running", "error": None, "run_id": None, "run_ids": [],
             "started_at": now_iso(), "finished_at": None,

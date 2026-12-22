@@ -445,6 +445,12 @@ figcaption strong { color: var(--ink); }
 .exclude-note { font-size: 0.85em; }
 
 /* ---------- Model choice (same card language as the column cards) ---------- */
+.model-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.75rem; margin: 1rem 0 0.75rem;
+}
+.model-count { color: var(--muted); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.model-toolbar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .model-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .model-option {
   position: relative; display: flex; flex-direction: column; gap: 0.3rem;

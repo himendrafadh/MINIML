@@ -73,6 +73,7 @@ const I18N = {
 
     "step.preprocess": "Validate and preprocess the data",
     "step.train": "Train {model}, tune the threshold, explain the model",
+    "step.trainMany": "Train and compare {n} models: {models}",
     "step.n": "Step {n}",
     "job.running": "Running · {t}",
     "job.done": "Done · {t}",
@@ -93,6 +94,7 @@ const I18N = {
     "anim.preprocess": "Scanning rows, cleaning columns and encoding features",
     "anim.train": "Training {model} and scanning thresholds for the best F1",
     "anim.trainOf": "Training {model} ({i} of {n}) and scanning thresholds for the best F1",
+    "anim.trainMany": "Training {n} models ({models}) and scanning thresholds for the best F1",
     "anim.done": "Done. Opening the results…",
     "anim.pause": "Pause animation",
     "anim.play": "Play animation",
@@ -159,11 +161,18 @@ const I18N = {
     "pos.fallback": "the positive class",
     "pos.short": "positive",
 
-    "ds.modelHeading": "Choose the model",
-    "ds.modelLede": "Every model gets the same split, the same class-imbalance handling and its own F1-tuned threshold, so the scores are comparable.",
+    "ds.modelHeading": "Choose models",
+    "ds.modelLede": "Pick 1 to {total} models. Every selected model gets the same split, the same class-imbalance handling and its own F1-tuned threshold, so the scores are comparable.",
+    "ds.modelCount": "{n}/{total} models selected",
+    "ds.selectAllModels": "Select all",
+    "ds.clearModels": "Reset / Clear",
+    "ds.selectModelHint": "Select at least 1 model to enable training.",
+    "ds.trainNone": "Select at least 1 model",
     "ds.trainOne": "Train {model} model",
-    "ds.trainAll": "Train and compare {n} models",
+    "ds.trainCompare": "Train and compare {n} models",
+    "ds.trainAll": "Train and compare all {n} models",
     "ds.modelLabel": "Model",
+    "ds.someModels": "{n} models ({names})",
     "ds.allModels": "all {n} models",
     "ds.excludeHeading": "Exclude columns (optional)",
     "ds.excludeLede": "Leave out columns the model must not learn from, for example values that are only known after the outcome, such as the duration of a sales call. ID-like and constant columns are already removed automatically.",
@@ -202,7 +211,7 @@ const I18N = {
     "cmp.notEnough": "Pick at least two runs to compare.",
     "cmp.bestF1": "best F1",
     "cmp.bestPr": "best PR-AUC",
-    "cmp.chart": "F1 score by model",
+    "cmp.chart": "F1 score — {n}-model comparison",
     "cmp.caption": "Model comparison, sorted by F1 score",
     "files.modelPrefix": "Trained {model} model.",
     "files.load.json": "Load it with xgboost.XGBClassifier().load_model().",
@@ -359,6 +368,7 @@ const I18N = {
 
     "step.preprocess": "Validasi dan praproses data",
     "step.train": "Latih {model}, atur threshold, jelaskan model",
+    "step.trainMany": "Latih dan bandingkan {n} model: {models}",
     "step.n": "Langkah {n}",
     "job.running": "Berjalan · {t}",
     "job.done": "Selesai · {t}",
@@ -379,6 +389,7 @@ const I18N = {
     "anim.preprocess": "Memindai baris, membersihkan kolom dan mengenkode fitur",
     "anim.train": "Melatih {model} dan mencari threshold dengan F1 terbaik",
     "anim.trainOf": "Melatih {model} ({i} dari {n}) dan mencari threshold dengan F1 terbaik",
+    "anim.trainMany": "Melatih {n} model ({models}) dan mencari threshold dengan F1 terbaik",
     "anim.done": "Selesai. Membuka hasil…",
     "anim.pause": "Jeda animasi",
     "anim.play": "Putar animasi",
@@ -446,10 +457,17 @@ const I18N = {
     "pos.short": "positif",
 
     "ds.modelHeading": "Pilih model",
-    "ds.modelLede": "Setiap model memakai split yang sama, penanganan ketidakseimbangan kelas yang sama, dan threshold F1 masing-masing, jadi skornya bisa dibandingkan.",
+    "ds.modelLede": "Pilih 1 sampai {total} model. Setiap model memakai split yang sama, penanganan ketidakseimbangan kelas yang sama, dan threshold F1 masing-masing, jadi skornya bisa dibandingkan.",
+    "ds.modelCount": "{n}/{total} model dipilih",
+    "ds.selectAllModels": "Pilih Semua",
+    "ds.clearModels": "Reset / Hapus Pilihan",
+    "ds.selectModelHint": "Pilih minimal 1 model untuk mulai melatih.",
+    "ds.trainNone": "Pilih minimal 1 model",
     "ds.trainOne": "Latih model {model}",
-    "ds.trainAll": "Latih dan bandingkan {n} model",
+    "ds.trainCompare": "Latih dan bandingkan {n} model",
+    "ds.trainAll": "Latih dan bandingkan semua {n} model",
     "ds.modelLabel": "Model",
+    "ds.someModels": "{n} model ({names})",
     "ds.allModels": "semua {n} model",
     "ds.excludeHeading": "Kecualikan kolom (opsional)",
     "ds.excludeLede": "Keluarkan kolom yang tidak boleh dipelajari model, misalnya nilai yang baru diketahui setelah hasilnya terjadi, seperti lama telepon penawaran. Kolom ID dan kolom konstan sudah dibuang otomatis.",
@@ -488,7 +506,7 @@ const I18N = {
     "cmp.notEnough": "Pilih minimal dua run untuk dibandingkan.",
     "cmp.bestF1": "F1 terbaik",
     "cmp.bestPr": "PR-AUC terbaik",
-    "cmp.chart": "Skor F1 per model",
+    "cmp.chart": "Skor F1 — Perbandingan {n} Model",
     "cmp.caption": "Perbandingan model, diurutkan berdasarkan skor F1",
     "files.modelPrefix": "Model {model} terlatih.",
     "files.load.json": "Muat dengan xgboost.XGBClassifier().load_model().",
@@ -616,7 +634,7 @@ let pollTimer = null;
 let firstRoute = true;
 let animationPaused = false;
 let modelsCache = null;    // [{key, label, default}] from /api/models
-let selectedModel = null;  // a model key, or "compare" for all models
+let selectedModels = null; // Set of checked model keys (1..models.length)
 let excludedColumns = new Set();  // columns left out of training, per dataset
 let excludedFor = null;           // which dataset the set above belongs to
 let pendingTarget = null;         // target to preselect when a run page sends the user back to New run
@@ -918,8 +936,11 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
   const sepKey = `sep.${dataset.separator}`;
   const sepName = I18N.en[sepKey] ? t(sepKey) : t("sep.other");
   const models = modelsCache && modelsCache.length ? modelsCache : [{ key: "xgboost", label: "XGBoost", default: true }];
-  if (!selectedModel || (selectedModel !== "compare" && !models.some((m) => m.key === selectedModel))) {
-    selectedModel = (models.find((m) => m.default) || models[0]).key;
+  const validKeys = new Set(models.map((m) => m.key));
+  if (selectedModels === null) {
+    selectedModels = new Set([(models.find((m) => m.default) || models[0]).key]);
+  } else {
+    selectedModels = new Set([...selectedModels].filter((k) => validKeys.has(k)));
   }
   const datasetKey = `${dataset.filename}|${dataset.uploaded_at}`;
   if (excludedFor !== datasetKey) {  // a new upload starts with nothing excluded
@@ -931,9 +952,9 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
       <input type="checkbox" value="${esc(c.name)}" ${excludedColumns.has(c.name) ? "checked" : ""}>
       <span>${esc(c.name)}<span class="exclude-note"></span></span>
     </label>`).join("");
-  const modelOption = (key, label, desc, cls = "") => `
-    <label class="model-option ${cls}${key === selectedModel ? " is-selected" : ""}" for="model-${key}">
-      <input type="radio" name="model" id="model-${key}" value="${key}" ${key === selectedModel ? "checked" : ""}>
+  const modelOption = (key, label, desc) => `
+    <label class="model-option${selectedModels.has(key) ? " is-selected" : ""}" for="model-${key}">
+      <input type="checkbox" name="models" id="model-${key}" value="${key}" ${selectedModels.has(key) ? "checked" : ""}>
       <span class="model-name">${esc(label)}</span>
       <span class="model-desc">${esc(desc)}</span>
     </label>`;
@@ -999,12 +1020,18 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
 
     <section class="section" aria-labelledby="model-heading">
       <h2 id="model-heading">${esc(t("ds.modelHeading"))}</h2>
-      <p>${esc(t("ds.modelLede"))}</p>
-      <fieldset style="border:0;padding:0;margin:1rem 0 0">
+      <p>${esc(t("ds.modelLede", { total: models.length }))}</p>
+      <div class="model-toolbar">
+        <span class="model-count" id="model-count" aria-live="polite"></span>
+        <div class="model-toolbar-actions">
+          <button class="btn btn-secondary" type="button" data-action="models-all">${esc(t("ds.selectAllModels"))}</button>
+          <button class="btn btn-secondary" type="button" data-action="models-clear">${esc(t("ds.clearModels"))}</button>
+        </div>
+      </div>
+      <fieldset style="border:0;padding:0;margin:0">
         <legend class="visually-hidden">${esc(t("ds.modelHeading"))}</legend>
         <div class="model-grid">
           ${models.map((m) => modelOption(m.key, m.label, t(`model.${m.key}.desc`))).join("")}
-          ${models.length > 1 ? modelOption("compare", t("model.compare"), t("model.compare.desc", { n: models.length }), "is-compare") : ""}
         </div>
       </fieldset>
     </section>
@@ -1029,9 +1056,12 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
 
   const grid = view.querySelector(".col-grid");
   const modelGrid = view.querySelector(".model-grid");
+  const modelCount = view.querySelector("#model-count");
+  const selectAllBtn = view.querySelector('[data-action="models-all"]');
+  const clearModelsBtn = view.querySelector('[data-action="models-clear"]');
   const trainBtn = view.querySelector("#train-btn");
   const summary = view.querySelector("#target-summary");
-  const chosenModels = () => (selectedModel === "compare" ? models.map((m) => m.key) : [selectedModel]);
+  const chosenModels = () => models.map((m) => m.key).filter((k) => selectedModels.has(k));
   const excludeGrid = view.querySelector(".exclude-grid");
   const excludeCount = view.querySelector(".exclude-count");
   const modeGrid = view.querySelector(".mode-grid");
@@ -1091,22 +1121,41 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
       if (!on && note) note.remove();
     });
     modelGrid.querySelectorAll(".model-option").forEach((option) => {
-      option.classList.toggle("is-selected", option.querySelector("input").checked);
+      const box = option.querySelector("input");
+      box.checked = selectedModels.has(box.value);
+      option.classList.toggle("is-selected", box.checked);
     });
-    const compare = selectedModel === "compare";
-    trainBtn.textContent = compare
-      ? t("ds.trainAll", { n: models.length })
-      : t("ds.trainOne", { model: modelLabel(selectedModel) });
+    const chosen = chosenModels();
+    modelCount.textContent = t("ds.modelCount", { n: chosen.length, total: models.length });
+    selectAllBtn.disabled = chosen.length === models.length;
+    clearModelsBtn.disabled = chosen.length === 0;
+    if (chosen.length === 0) {
+      trainBtn.textContent = t("ds.trainNone");
+    } else if (chosen.length === 1) {
+      trainBtn.textContent = t("ds.trainOne", { model: modelLabel(chosen[0]) });
+    } else if (chosen.length === models.length) {
+      trainBtn.textContent = t("ds.trainAll", { n: chosen.length });
+    } else {
+      trainBtn.textContent = t("ds.trainCompare", { n: chosen.length });
+    }
     const valid = settingsValid();
-    trainBtn.disabled = !checked || !valid;
+    trainBtn.disabled = !checked || chosen.length === 0 || !valid;
     if (!checked) {
       summary.textContent = t("ds.selectHint");
+      return;
+    }
+    if (chosen.length === 0) {
+      summary.textContent = t("ds.selectModelHint");
       return;
     }
     const col = dataset.columns.find((c) => c.name === checked.value);
     const total = col.top_values.reduce((s, v) => s + v.count, 0);
     const split = col.top_values.map((v) => `${esc(v.value)} ${pct(v.count, total)}`).join(", ");
-    const modelText = compare ? t("ds.allModels", { n: models.length }) : modelLabel(selectedModel);
+    const modelText = chosen.length === 1
+      ? modelLabel(chosen[0])
+      : chosen.length === models.length
+      ? t("ds.allModels", { n: chosen.length })
+      : t("ds.someModels", { n: chosen.length, names: chosen.map(modelLabel).join(", ") });
     const excludedText = excludedColumns.size
       ? ` · ${esc(t("ds.excludedLabel"))}: <strong>${esc([...excludedColumns].join(", "))}</strong>`
       : "";
@@ -1124,7 +1173,16 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
   });
 
   modelGrid.addEventListener("change", (e) => {
-    selectedModel = e.target.value;
+    if (e.target.checked) selectedModels.add(e.target.value);
+    else selectedModels.delete(e.target.value);
+    updateSelection();
+  });
+  selectAllBtn.addEventListener("click", () => {
+    selectedModels = new Set(models.map((m) => m.key));
+    updateSelection();
+  });
+  clearModelsBtn.addEventListener("click", () => {
+    selectedModels = new Set();
     updateSelection();
   });
   excludeGrid.addEventListener("change", (e) => {
@@ -1138,7 +1196,8 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
   grid.addEventListener("change", updateSelection);
   trainBtn.addEventListener("click", async () => {
     const checked = grid.querySelector('input[name="target"]:checked');
-    if (!checked || !settingsValid()) return;
+    const chosen = chosenModels();
+    if (!checked || chosen.length === 0 || !settingsValid()) return;
     trainBtn.disabled = true;
     summary.textContent = t("ds.starting");
     try {
@@ -1146,7 +1205,7 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          target: checked.value, models: chosenModels(), exclude: [...excludedColumns],
+          target: checked.value, models: chosen, exclude: [...excludedColumns],
           mode: trainSettings.mode, max_categories: trainSettings.maxCategories, tune_budget: trainSettings.tuneBudget,
         }),
       });
@@ -1166,6 +1225,12 @@ function renderDataset(dataset, { target = null, notice = null } = {}) {
 
 function stepLabel(step) {
   if (step.key === "preprocess") return t("step.preprocess");
+  if (step.key === "train_models" && Array.isArray(step.models) && step.models.length > 1) {
+    return t("step.trainMany", { n: step.models.length, models: step.models.map(modelLabel).join(", ") });
+  }
+  if (step.key === "train_models" && Array.isArray(step.models) && step.models.length === 1) {
+    return t("step.train", { model: modelLabel(step.models[0]) });
+  }
   if (step.model) return t("step.train", { model: modelLabel(step.model) });
   return step.key === "train" ? t("step.train", { model: "XGBoost" }) : step.label;  // older single-model jobs
 }
@@ -1232,10 +1297,14 @@ function renderJob(job, dataset) {
   const trainSteps = job.steps.filter((s) => s.key !== "preprocess");
   let caption = t(`anim.${phase}`);
   if (phase === "train") {
-    const model = modelLabel(running.model || "xgboost");
-    caption = trainSteps.length > 1
-      ? t("anim.trainOf", { model, i: trainSteps.indexOf(running) + 1, n: trainSteps.length })
-      : t("anim.train", { model });
+    if (Array.isArray(running.models) && running.models.length > 1) {
+      caption = t("anim.trainMany", { n: running.models.length, models: running.models.map(modelLabel).join(", ") });
+    } else {
+      const model = modelLabel(running.model || (running.models && running.models[0]) || "xgboost");
+      caption = trainSteps.length > 1
+        ? t("anim.trainOf", { model, i: trainSteps.indexOf(running) + 1, n: trainSteps.length })
+        : t("anim.train", { model });
+    }
   }
   const title = failed ? "job.titleStopped" : succeeded ? "job.titleDone" : "job.titleRunning";
   const timeKey = failed ? "job.stoppedAfter" : "job.elapsed";
@@ -1513,7 +1582,7 @@ async function renderCompare(ids) {
     </div>
     ${notes.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
     <section class="section" aria-labelledby="cmp-chart-heading">
-      <h2 id="cmp-chart-heading" class="h3">${esc(t("cmp.chart"))}</h2>
+      <h2 id="cmp-chart-heading" class="h3">${esc(t("cmp.chart", { n: runs.length }))}</h2>
       <ul class="cmp-bars">${bars}</ul>
     </section>
     <div class="table-wrap section">
@@ -1716,6 +1785,7 @@ async function retrainWithout(run, columns, status) {
   excludedColumns = new Set([...(run.excluded_columns || []), ...columns].filter((c) => names.has(c)));
   excludedFor = `${dataset.filename}|${dataset.uploaded_at}`;
   pendingTarget = run.target;
+  selectedModels = new Set([run.model || "xgboost"]);
   trainSettings.mode = run.mode === "tuned" ? "tuned" : "default";
   if (run.tuning && run.tuning.budget) trainSettings.tuneBudget = run.tuning.budget;
   if (run.preprocessing && run.preprocessing.settings) trainSettings.maxCategories = run.preprocessing.settings.max_categories;
