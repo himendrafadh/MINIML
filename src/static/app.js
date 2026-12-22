@@ -42,6 +42,10 @@ const I18N = {
     "upload.hint": "Comma, semicolon, tab and pipe separators are detected automatically. Accepted: .csv, .tsv, .txt",
     "upload.badType": "{name} is not a .csv, .tsv or .txt file.",
     "upload.progress": "Uploading and profiling {name} ({size})…",
+    "upload.or": "or try instantly",
+    "upload.sampleBtn": "Load sample dataset",
+    "upload.sampleHint": "400-row synthetic customer churn CSV with numeric, categorical and dirty cells (spaces, NA, NULL, ?) to test cleaning right away.",
+    "upload.sampleLoading": "Loading and profiling sample dataset…",
 
     "col.numeric": "Numeric",
     "col.text": "Text",
@@ -337,6 +341,10 @@ const I18N = {
     "upload.hint": "Pemisah koma, titik koma, tab dan pipe dideteksi otomatis. Format: .csv, .tsv, .txt",
     "upload.badType": "{name} bukan file .csv, .tsv atau .txt.",
     "upload.progress": "Mengunggah dan memprofilkan {name} ({size})…",
+    "upload.or": "atau coba langsung",
+    "upload.sampleBtn": "Gunakan Data Sampel",
+    "upload.sampleHint": "CSV sintetis customer churn 400 baris (numerik, kategorikal, serta sel kotor spasi/NA/NULL/?) untuk langsung menguji pembersihan data.",
+    "upload.sampleLoading": "Memuat dan memprofilkan data sampel…",
 
     "col.numeric": "Numerik",
     "col.text": "Teks",
@@ -841,12 +849,19 @@ function renderUpload(previous = null) {
         <span class="dz-hint" id="file-hint">${esc(t("upload.hint"))}</span>
         <input id="file-input" name="file" type="file" accept=".csv,.tsv,.txt,text/csv" aria-describedby="file-hint">
       </label>
+      <div class="upload-alt">
+        <span class="upload-or">${esc(t("upload.or"))}</span>
+        <button class="btn btn-secondary" type="button" id="sample-btn" aria-describedby="sample-hint">${esc(t("upload.sampleBtn"))}</button>
+        <p class="field-help" id="sample-hint">${esc(t("upload.sampleHint"))}</p>
+      </div>
       <p class="upload-status" id="upload-status" role="status" aria-live="polite"></p>
     </form>`);
 
   const input = view.querySelector("#file-input");
+  const sampleBtn = view.querySelector("#sample-btn");
   const zone = view.querySelector(".dropzone");
   input.addEventListener("change", () => input.files[0] && uploadFile(input.files[0]));
+  sampleBtn.addEventListener("click", loadSampleDataset);
   ["dragenter", "dragover"].forEach((type) =>
     zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.add("is-dragging"); }));
   ["dragleave", "drop"].forEach((type) =>
@@ -861,9 +876,29 @@ function renderUpload(previous = null) {
   if (cancel) cancel.addEventListener("click", () => renderDataset(previous));
 }
 
+async function loadSampleDataset() {
+  const status = view.querySelector("#upload-status");
+  const input = view.querySelector("#file-input");
+  const sampleBtn = view.querySelector("#sample-btn");
+  status.classList.remove("is-error");
+  input.disabled = true;
+  sampleBtn.disabled = true;
+  status.textContent = t("upload.sampleLoading");
+  try {
+    const dataset = await api("/api/dataset/sample", { method: "POST" });
+    renderDataset(dataset);
+  } catch (err) {
+    input.disabled = false;
+    sampleBtn.disabled = false;
+    status.classList.add("is-error");
+    status.textContent = err.message;
+  }
+}
+
 async function uploadFile(file) {
   const status = view.querySelector("#upload-status");
   const input = view.querySelector("#file-input");
+  const sampleBtn = view.querySelector("#sample-btn");
   status.classList.remove("is-error");
   if (!/\.(csv|tsv|txt)$/i.test(file.name)) {
     status.classList.add("is-error");
@@ -871,6 +906,7 @@ async function uploadFile(file) {
     return;
   }
   input.disabled = true;
+  if (sampleBtn) sampleBtn.disabled = true;
   status.textContent = t("upload.progress", { name: file.name, size: bytes(file.size) });
   const form = new FormData();
   form.append("file", file);
@@ -879,6 +915,7 @@ async function uploadFile(file) {
     renderDataset(dataset);
   } catch (err) {
     input.disabled = false;
+    if (sampleBtn) sampleBtn.disabled = false;
     input.value = "";
     status.classList.add("is-error");
     status.textContent = err.message;

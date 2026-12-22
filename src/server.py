@@ -5,6 +5,7 @@ Serves the static front-end (src/static) and a small JSON API:
     GET  /api/health                       liveness probe
     GET  /api/dataset                      profile of the current dataset (404 if none)
     POST /api/dataset                      upload a CSV, profile its columns
+    POST /api/dataset/sample               load the bundled sample CSV for instant demo
     GET  /api/models                       the models train.py can train
     POST /api/jobs        {"target": ..., "models": [...], "exclude": [...]}
                                            start preprocess.py (minus excluded columns), then
@@ -56,6 +57,8 @@ SRC_DIR = Path(__file__).resolve().parent
 ROOT = Path(os.getenv("AUTOML_ROOT", SRC_DIR.parent)).resolve()
 RAW_DIR = ROOT / "data" / "raw"
 MODELS_DIR = ROOT / "models"
+SAMPLES_DIR = ROOT / "samples"
+SAMPLE_DATASET_PATH = SAMPLES_DIR / "sample_customer_churn.csv"
 DATASET_PATH = RAW_DIR / "dataset.csv"
 DATASET_INFO_PATH = RAW_DIR / "dataset_info.json"
 OUTPUT_DIR = ROOT / "outputs"
@@ -407,6 +410,42 @@ def get_dataset() -> dict:
     return info
 
 
+def _commit_profiled_dataset(source_path: Path, filename: str) -> dict:
+    """Profile a staged CSV file and atomically install it as the active dataset."""
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    token = uuid.uuid4().hex
+    staged_path = RAW_DIR / f"upload_{token}.tmp"
+    info_tmp = RAW_DIR / f"info_{token}.tmp"
+    try:
+        shutil.copyfile(source_path, staged_path)
+        try:
+            info = profile_dataset(staged_path, filename)
+        except Exception as exc:  # noqa: BLE001 - any parse problem is a bad dataset
+            raise HTTPException(400, f"could not read {filename}: {exc}") from exc
+
+        info_text = json.dumps(info)
+        with JOBS_LOCK:
+            if CURRENT_JOB_ID is not None:
+                raise HTTPException(409, "a training job is running; wait for it to finish first")
+            info_tmp.write_text(info_text, encoding="utf-8")
+            os.replace(staged_path, DATASET_PATH)
+            os.replace(info_tmp, DATASET_INFO_PATH)
+        return info
+    finally:
+        staged_path.unlink(missing_ok=True)
+        info_tmp.unlink(missing_ok=True)
+
+
+@app.post("/api/dataset/sample")
+def load_sample_dataset() -> dict:
+    """Load the bundled synthetic sample CSV through the same profiling pipeline as uploads."""
+    if CURRENT_JOB_ID is not None:
+        raise HTTPException(409, "a training job is running; wait for it to finish first")
+    if not SAMPLE_DATASET_PATH.is_file():
+        raise HTTPException(404, "sample dataset is not available on this server")
+    return _commit_profiled_dataset(SAMPLE_DATASET_PATH, SAMPLE_DATASET_PATH.name)
+
+
 @app.post("/api/dataset")
 def upload_dataset(file: UploadFile = File(...)) -> dict:
     if CURRENT_JOB_ID is not None:
@@ -418,7 +457,6 @@ def upload_dataset(file: UploadFile = File(...)) -> dict:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
     tmp_path = RAW_DIR / f"upload_{token}.tmp"
-    info_tmp = RAW_DIR / f"info_{token}.tmp"
     try:
         total = 0
         with tmp_path.open("wb") as out:
@@ -431,22 +469,9 @@ def upload_dataset(file: UploadFile = File(...)) -> dict:
                     limit_mb = MAX_DATASET_UPLOAD_BYTES // (1024 * 1024)
                     raise HTTPException(413, f"file exceeds maximum allowed size ({limit_mb} MB)")
                 out.write(chunk)
-        try:
-            info = profile_dataset(tmp_path, name)
-        except Exception as exc:  # noqa: BLE001 - any parse problem is a bad upload
-            raise HTTPException(400, f"could not read {name}: {exc}") from exc
-
-        info_text = json.dumps(info)
-        with JOBS_LOCK:
-            if CURRENT_JOB_ID is not None:
-                raise HTTPException(409, "a training job is running; wait for it to finish first")
-            info_tmp.write_text(info_text, encoding="utf-8")
-            os.replace(tmp_path, DATASET_PATH)
-            os.replace(info_tmp, DATASET_INFO_PATH)
-        return info
+        return _commit_profiled_dataset(tmp_path, name)
     finally:
         tmp_path.unlink(missing_ok=True)
-        info_tmp.unlink(missing_ok=True)
 
 
 @app.post("/api/jobs", status_code=202)

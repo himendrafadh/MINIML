@@ -1,0 +1,2 @@
+# Development & automated testing dependencies (kept out of the slim production image)
+pytest>=8.0.0

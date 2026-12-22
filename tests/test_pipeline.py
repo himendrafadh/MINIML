@@ -18,7 +18,8 @@ import preprocess as pr
 import server as srv
 import train as tr
 from fastapi import HTTPException
-from models import DEFAULT_MODEL, MODELS
+from models import DEFAULT_MODEL, MODELS, predict_proba as uniform_predict_proba
+from predict import load_bundle, predict_dataframe, predict_one
 
 
 def test_space_trap_and_na_token_numeric_parsing():
@@ -219,3 +220,163 @@ def test_build_ranking_and_comparison_chart_dynamic(tmp_path: Path):
     cmp_out = tmp_path / "cmp3.png"
     tr.save_comparison_chart(ranked, "target", cmp_out)
     assert cmp_out.is_file() and cmp_out.stat().st_size > 0
+
+
+def test_tiered_encoding_one_hot_vs_frequency():
+    n = 120
+    low_card = [f"tier_{i % 50}" for i in range(n)]    # exactly 50 unique -> one_hot
+    high_card = [f"city_{i % 55}" for i in range(n)]   # 55 unique (> 50) -> frequency
+    y = pd.Series([i % 2 for i in range(n)], name="target")
+    df_train = pd.DataFrame({"low_card": low_card, "high_card": high_card, "num": np.arange(n, dtype=float)})
+
+    spec, F_tr, _, _ = pr.fit_preprocessing(
+        df_train,
+        y,
+        target="target",
+        target_mapping={"positive_class": "1", "negative_class": "0", "reason": "test"},
+        excluded=[],
+        max_categories=50,
+        leakage_threshold=0.98,
+        test_size=0.2,
+        random_state=42,
+    )
+    assert spec["columns"]["low_card"]["encoding"] == "one_hot"
+    assert spec["columns"]["high_card"]["encoding"] == "frequency"
+    assert "high_card_freq" in F_tr.columns
+    assert not any(c.startswith("high_card_") and c != "high_card_freq" for c in F_tr.columns)
+    assert any(c.startswith("low_card_") for c in F_tr.columns)
+
+
+def test_leakage_guard_layer2_correlation_threshold():
+    rng = np.random.default_rng(123)
+    n = 100
+    y = pd.Series(([0, 1] * (n // 2)), name="target")
+    pos_leak = y.astype(float) * 5.0 + 1.0                    # |corr| = 1.00
+    neg_leak = -y.astype(float) * 3.0 + rng.normal(0, 0.05, n)  # |corr| > 0.99
+    normal = rng.normal(0, 1.0, n)
+
+    X = pd.DataFrame({"pos_leak": pos_leak, "neg_leak": neg_leak, "normal": normal})
+    cleaned, dropped = pr.drop_useless_features(X, y, leakage_threshold=0.98)
+    assert "pos_leak" in dropped
+    assert "neg_leak" in dropped
+    assert list(cleaned.columns) == ["normal"]
+
+
+def test_zero_training_serving_skew_batch_and_single_row(tmp_path: Path, monkeypatch):
+    rng = np.random.default_rng(99)
+    n = 80
+    raw = pd.DataFrame({
+        "age": rng.integers(20, 65, size=n),
+        "spend": [f" {15.0 + i * 2.5:.2f} " if i % 10 else " " for i in range(n)],
+        "plan": rng.choice(["Basic", "Pro", "Enterprise"], size=n),
+        "auto_pay": rng.choice(["True", "False"], size=n),
+        "churn": ["Yes" if (i % 3 == 0 or (i > 45 and i % 2 == 0)) else "No" for i in range(n)],
+    })
+    csv_path = tmp_path / "mini.csv"
+    proc_dir = tmp_path / "processed"
+    out_dir = tmp_path / "outputs"
+    exp_dir = tmp_path / "models" / "mini"
+    raw.to_csv(csv_path, index=False)
+
+    monkeypatch.setattr(sys, "argv", [
+        "preprocess.py", "--input", str(csv_path), "--target", "churn",
+        "--output-dir", str(proc_dir), "--models-dir", str(tmp_path / "models"), "--dataset", "mini",
+    ])
+    pr.main()
+
+    monkeypatch.setattr(sys, "argv", [
+        "train.py", "--target", "churn", "--models", "logistic_regression",
+        "--train-path", str(proc_dir / "train.parquet"),
+        "--test-path", str(proc_dir / "test.parquet"),
+        "--output-dir", str(out_dir), "--export-dir", str(exp_dir),
+        "--cv-folds", "3", "--shap-samples", "20",
+    ])
+    tr.main()
+
+    bundle = load_bundle(exp_dir, model_key="logistic_regression", allowed_roots=(tmp_path.resolve(),))
+    spec = json.loads((exp_dir / "preprocessing.json").read_text(encoding="utf-8"))
+    X_raw = raw.drop(columns=["churn"]).head(15).copy()
+
+    batch_preds, _ = predict_dataframe(bundle, X_raw, include_inputs=False)
+    X_proc, _ = pr.transform_features(X_raw, spec, strict=True)
+    direct = uniform_predict_proba(bundle.model, X_proc)
+    batch_diff = float(np.max(np.abs(batch_preds["probability"].to_numpy() - direct)))
+    assert batch_diff < 1e-12
+
+    single = predict_one(bundle, X_raw.iloc[0].to_dict())
+    single_diff = abs(float(single["probability"]) - float(direct[0]))
+    assert single_diff < 1e-12
+    assert single["predicted_label"] in {bundle.positive_class, bundle.negative_class}
+
+
+def test_strict_schema_validation_rejects_invalid_inputs(tmp_path: Path, monkeypatch):
+    rng = np.random.default_rng(7)
+    n = 50
+    raw = pd.DataFrame({
+        "tenure": rng.integers(1, 50, size=n),
+        "plan": rng.choice(["A", "B", "C"], size=n),
+        "target": ["Yes" if i % 2 == 0 else "No" for i in range(n)],
+    })
+    csv_path = tmp_path / "strict.csv"
+    proc_dir = tmp_path / "processed"
+    out_dir = tmp_path / "outputs"
+    exp_dir = tmp_path / "models" / "strict"
+    raw.to_csv(csv_path, index=False)
+
+    monkeypatch.setattr(sys, "argv", [
+        "preprocess.py", "--input", str(csv_path), "--target", "target",
+        "--output-dir", str(proc_dir), "--models-dir", str(tmp_path / "models"), "--dataset", "strict",
+    ])
+    pr.main()
+    monkeypatch.setattr(sys, "argv", [
+        "train.py", "--target", "target", "--models", "logistic_regression",
+        "--train-path", str(proc_dir / "train.parquet"),
+        "--test-path", str(proc_dir / "test.parquet"),
+        "--output-dir", str(out_dir), "--export-dir", str(exp_dir),
+        "--cv-folds", "2", "--shap-samples", "10",
+    ])
+    tr.main()
+
+    bundle = load_bundle(exp_dir, model_key="logistic_regression", allowed_roots=(tmp_path.resolve(),))
+
+    # Missing required column
+    with pytest.raises(pr.InputValidationError, match="tenure"):
+        predict_dataframe(bundle, pd.DataFrame({"plan": ["A"]}))
+    with pytest.raises(pr.InputValidationError, match="tenure"):
+        predict_one(bundle, {"plan": "A"})
+
+    # Invalid non-numeric value in numeric column
+    with pytest.raises(pr.InputValidationError, match="tenure"):
+        predict_one(bundle, {"tenure": "not-a-number", "plan": "A"})
+
+    # Non-finite value in numeric column
+    with pytest.raises(pr.InputValidationError, match="tenure"):
+        predict_one(bundle, {"tenure": "inf", "plan": "A"})
+
+
+def test_sample_dataset_endpoint_and_upload_compatibility(tmp_path: Path, monkeypatch):
+    sample_path = Path(__file__).resolve().parent.parent / "samples" / "sample_customer_churn.csv"
+    assert sample_path.is_file()
+
+    raw_dir = tmp_path / "data" / "raw"
+    monkeypatch.setattr(srv, "RAW_DIR", raw_dir)
+    monkeypatch.setattr(srv, "DATASET_PATH", raw_dir / "dataset.csv")
+    monkeypatch.setattr(srv, "DATASET_INFO_PATH", raw_dir / "dataset_info.json")
+    monkeypatch.setattr(srv, "SAMPLE_DATASET_PATH", sample_path)
+    monkeypatch.setattr(srv, "CURRENT_JOB_ID", None)
+
+    info = srv.load_sample_dataset()
+    assert info["filename"] == "sample_customer_churn.csv"
+    assert 300 <= info["n_rows"] <= 500
+    assert (raw_dir / "dataset.csv").is_file()
+    assert (raw_dir / "dataset_info.json").is_file()
+    col_map = {c["name"]: c for c in info["columns"]}
+    assert col_map["churn"]["binary"] is True
+    assert col_map["total_charges"]["kind"] == "numeric"
+    assert col_map["total_charges"]["n_missing"] > 0
+
+    # Reject loading sample dataset while a training job is active.
+    monkeypatch.setattr(srv, "CURRENT_JOB_ID", "active-job")
+    with pytest.raises(HTTPException) as exc:
+        srv.load_sample_dataset()
+    assert exc.value.status_code == 409

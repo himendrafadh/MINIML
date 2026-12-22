@@ -1,10 +1,25 @@
+# Python caches & build artifacts
 .venv/
 __pycache__/
-*.pyc
-data/processed/*.parquet
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Temporary & experiment artifacts
+*.tmp
+*.log
 mlruns/
 mlartifacts/
 outputs/
+
+# Local AI agent files
 .claude
 CLAUDE.md
 
@@ -12,4 +27,7 @@ CLAUDE.md
 data/raw/dataset.csv
 data/raw/dataset_info.json
 data/raw/upload.tmp
+data/raw/upload_*.tmp
+data/raw/info_*.tmp
 data/processed/
+data/processed/*.parquet
